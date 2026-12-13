@@ -1,0 +1,38 @@
+name: Update prices
+on:
+  schedule:
+    - cron: '30 22 * * *'   # 06:30 Malaysia time, after the US and Bursa closes
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+concurrency: prices
+jobs:
+  prices:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Fetch prices
+        run: node scripts/fetch-prices.mjs
+        env:
+          FINNHUB_KEY: ${{ secrets.FINNHUB_KEY }}
+          TWELVEDATA_KEY: ${{ secrets.TWELVEDATA_KEY }}
+          FMP_KEY: ${{ secrets.FMP_KEY }}
+          ALPHAVANTAGE_KEY: ${{ secrets.ALPHAVANTAGE_KEY }}
+          SHEET_CSV_URL: ${{ secrets.SHEET_CSV_URL }}
+          PROVIDER_ORDER: ${{ vars.PROVIDER_ORDER }}
+      - name: Commit prices.json
+        run: |
+          git config user.name "ledger-bot"
+          git config user.email "ledger-bot@users.noreply.github.com"
+          git add prices.json
+          if git diff --cached --quiet; then echo "No change"; else
+            git commit -m "Update prices"
+            git pull --rebase
+            git push
+            gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" >/dev/null 2>&1 || true
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
