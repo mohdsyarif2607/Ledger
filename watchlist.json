@@ -1,0 +1,101 @@
+{
+ "ccys": [],
+ "assets": [
+  {
+   "id": "us-aapl",
+   "symbol": "AAPL",
+   "class": "us",
+   "currency": "USD"
+  },
+  {
+   "id": "us-goog",
+   "symbol": "GOOG",
+   "class": "us",
+   "currency": "USD"
+  },
+  {
+   "id": "us-isdw",
+   "symbol": "ISDW",
+   "class": "us",
+   "currency": "USD"
+  },
+  {
+   "id": "us-msft",
+   "symbol": "MSFT",
+   "class": "us",
+   "currency": "USD"
+  },
+  {
+   "id": "us-spus",
+   "symbol": "SPUS",
+   "class": "us",
+   "currency": "USD"
+  },
+  {
+   "id": "us-tsla",
+   "symbol": "TSLA",
+   "class": "us",
+   "currency": "USD"
+  },
+  {
+   "id": "crypto-btc",
+   "symbol": "BTC",
+   "class": "crypto",
+   "currency": "USD",
+   "cg": "bitcoin"
+  },
+  {
+   "id": "crypto-eth",
+   "symbol": "ETH",
+   "class": "crypto",
+   "currency": "USD",
+   "cg": "ethereum"
+  },
+  {
+   "id": "crypto-bat",
+   "symbol": "BAT",
+   "class": "crypto",
+   "currency": "USD",
+   "cg": "basic-attention-token"
+  },
+  {
+   "id": "crypto-algo",
+   "symbol": "ALGO",
+   "class": "crypto",
+   "currency": "USD",
+   "cg": "algorand"
+  },
+  {
+   "id": "crypto-cro",
+   "symbol": "CRO",
+   "class": "crypto",
+   "currency": "USD",
+   "cg": "crypto-com-chain"
+  },
+  {
+   "id": "crypto-vet",
+   "symbol": "VET",
+   "class": "crypto",
+   "currency": "USD",
+   "cg": "vechain"
+  },
+  {
+   "id": "crypto-safemoon",
+   "symbol": "SAFEMOON",
+   "class": "crypto",
+   "currency": "USD"
+  },
+  {
+   "id": "crypto-pentas",
+   "symbol": "PENTAS",
+   "class": "crypto",
+   "currency": "USD"
+  },
+  {
+   "id": "crypto-ngl",
+   "symbol": "NGL",
+   "class": "crypto",
+   "currency": "USD"
+  }
+ ]
+}
