@@ -1,41 +1,41 @@
 {
- "updated": "2026-12-13T20:59:32.513Z",
+ "updated": "2026-12-13T23:27:42.310Z",
  "fx": {
   "USD": 4.168077
  },
  "latest": {
   "crypto-btc": {
-   "p": 47968,
+   "p": 47697,
    "prev": 0,
    "date": "2026-12-13",
    "src": "coingecko"
   },
   "crypto-eth": {
-   "p": 1478.54,
+   "p": 1472.77,
    "prev": 0,
    "date": "2026-12-13",
    "src": "coingecko"
   },
   "crypto-bat": {
-   "p": 0.057014,
+   "p": 0.056877,
    "prev": 0,
    "date": "2026-12-13",
    "src": "coingecko"
   },
   "crypto-algo": {
-   "p": 0.093848,
+   "p": 0.093076,
    "prev": 0,
    "date": "2026-12-13",
    "src": "coingecko"
   },
   "crypto-cro": {
-   "p": 0.03274958,
+   "p": 0.03275543,
    "prev": 0,
    "date": "2026-12-13",
    "src": "coingecko"
   },
   "crypto-vet": {
-   "p": 0.00399427,
+   "p": 0.00395696,
    "prev": 0,
    "date": "2026-12-13",
    "src": "coingecko"
@@ -89,12 +89,12 @@
   },
   "2026-12-13": {
    "p": {
-    "crypto-btc": 47968,
-    "crypto-eth": 1478.54,
-    "crypto-bat": 0.057014,
-    "crypto-algo": 0.093848,
-    "crypto-cro": 0.03274958,
-    "crypto-vet": 0.00399427
+    "crypto-btc": 47697,
+    "crypto-eth": 1472.77,
+    "crypto-bat": 0.056877,
+    "crypto-algo": 0.093076,
+    "crypto-cro": 0.03275543,
+    "crypto-vet": 0.00395696
    },
    "fx": {
     "USD": 4.168077
