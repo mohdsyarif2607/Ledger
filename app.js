@@ -2,10 +2,9 @@
 (()=>{'use strict';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const CLS={bursa:{label:'Bursa Malaysia',short:'Bursa',cur:'MYR',v:'--c-bursa'},us:{label:'US stocks & ETFs',short:'US',cur:'USD',v:'--c-us'},crypto:{label:'Crypto',short:'Crypto',cur:'USD',v:'--c-crypto'},other:{label:'ASB, funds, gold & REITs',short:'Other',cur:'MYR',v:'--c-other'}};
-const KINDS=['ASB','Unit trust','Gold','REIT','Other'];
-const TABS=[['overview','Overview'],['holdings','Holdings'],['daily','Daily log'],['stocks','Stocks'],['crypto','Crypto'],['other','Others'],['dividends','Dividends'],['ledger','Ledger']];
-const DEF=()=>({fx:4.2,fxSet:false,cur:'MYR',targets:{bursa:30,us:35,crypto:10,other:25},goal:0,ret:6});
+const CLS={bursa:{label:'Bursa Malaysia',short:'Bursa',cur:'MYR',v:'--c-bursa'},us:{label:'US stocks & ETFs',short:'US',cur:'USD',v:'--c-us'},crypto:{label:'Crypto',short:'Crypto',cur:'USD',v:'--c-crypto'},asnb:{label:'ASNB & unit trusts',short:'ASNB',cur:'MYR',v:'--c-asnb'},gold:{label:'Gold',short:'Gold',cur:'MYR',v:'--c-gold'},reit:{label:'REITs',short:'REIT',cur:'MYR',v:'--c-reit'}};
+const TABS=[['overview','Overview'],['holdings','Holdings'],['daily','Daily log'],['stocks','Stocks'],['crypto','Crypto'],['asnb','ASNB'],['gold','Gold'],['reit','REITs'],['dividends','Dividends'],['ledger','Ledger']];
+const DEF=()=>({fx:4.2,fxSet:false,cur:'MYR',targets:{bursa:30,us:30,crypto:10,asnb:15,gold:10,reit:5},goal:0,ret:6});
 const S={assets:{},tx:{},settings:DEF(),daily:{snaps:{},notes:{}},meta:{updatedAt:0}};
 const UI={tab:'overview',loaded:{},fresh:{},sort:{key:'value',dir:-1},timeout:false,mode:'connecting'};
 const ymd=(d=new Date())=>new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
@@ -41,7 +40,9 @@ const saveCfg=()=>{try{localStorage.setItem(CFGK,JSON.stringify(cfg))}catch(e){}
 /* ---------- portfolio data: saved on this device, mirrored to Google Drive ---------- */
 let saveT=null,saving=false,pendingSave=false;
 const blob=()=>({app:'ledger',version:3,meta:S.meta,assets:S.assets,tx:S.tx,settings:S.settings,daily:S.daily});
-function applyBlob(o){const st=o.settings||{};S.assets=o.assets&&!Array.isArray(o.assets)?o.assets:{};S.tx=o.tx&&!Array.isArray(o.tx)?o.tx:{};S.settings={...DEF(),...st,targets:{...DEF().targets,...(st.targets||{})}};S.daily={snaps:(o.daily||{}).snaps||{},notes:(o.daily||{}).notes||{}};S.meta={updatedAt:(o.meta&&o.meta.updatedAt)||0}}
+function normAsset(a){if(!CLS[a.class]){const k=String(a.kind||'').toLowerCase();a.class=k==='gold'?'gold':k==='reit'?'reit':'asnb'}delete a.kind;return a}
+function normTargets(t){t={...(t||{})};if('other'in t){if(!('asnb'in t)){const o=+t.other||0;t.asnb=Math.round(o*.6);t.gold=Math.round(o*.2);t.reit=o-t.asnb-t.gold}delete t.other}return{...DEF().targets,...t}}
+function applyBlob(o){const st=o.settings||{};S.assets=o.assets&&!Array.isArray(o.assets)?o.assets:{};S.tx=o.tx&&!Array.isArray(o.tx)?o.tx:{};S.settings={...DEF(),...st,targets:normTargets(st.targets)};Object.values(S.assets).forEach(normAsset);S.daily={snaps:(o.daily||{}).snaps||{},notes:(o.daily||{}).notes||{}};S.meta={updatedAt:(o.meta&&o.meta.updatedAt)||0}}
 function persist(){scheduleSave()}
 function persistMeta(){scheduleSave()}
 function putAsset(a){S.assets[a.id]=a;persist();scheduleSnap();render()}
@@ -126,7 +127,7 @@ async function saveToDrive(){
   await pushDrive(f.id)}
 function mergeIn(remote){
   const rm=(remote.meta&&remote.meta.updatedAt)||0,localNewer=(S.meta.updatedAt||0)>=rm;
-  const ra=remote.assets||{},rt=remote.tx||{},rd=remote.daily||{},rs=remote.settings||{};
+  const ra=Object.fromEntries(Object.entries(remote.assets||{}).map(([k,v])=>[k,normAsset({...v})])),rt=remote.tx||{},rd=remote.daily||{},rs=remote.settings||{};
   const assets={...ra};
   Object.entries(S.assets).forEach(([id,a])=>{const r=ra[id];if(!r){assets[id]=a;return}
     const m=localNewer?{...r,...a}:{...a,...r},pa=(a.priceAt||0)>=(r.priceAt||0)?a:r;
@@ -135,7 +136,7 @@ function mergeIn(remote){
   const snaps={...(rd.snaps||{})};Object.entries(S.daily.snaps).forEach(([d,sn])=>{const r=snaps[d];if(!r||sn.manual||(!r.manual&&localNewer))snaps[d]=sn});
   const notes={...(rd.notes||{}),...S.daily.notes};
   const st=localNewer?{...rs,...S.settings,targets:{...(rs.targets||{}),...S.settings.targets}}:{...S.settings,...rs,targets:{...S.settings.targets,...(rs.targets||{})}};
-  S.assets=assets;S.tx=tx;S.daily={snaps,notes};S.settings={...DEF(),...st,targets:{...DEF().targets,...(st.targets||{})}}}
+  S.assets=assets;S.tx=tx;S.daily={snaps,notes};S.settings={...DEF(),...st,targets:normTargets(st.targets)}}
 function askConflict(remote,f){
   const rt=(remote.meta&&remote.meta.updatedAt)||0,lt=S.meta.updatedAt||0,fmt=t=>t?new Date(t).toLocaleString():'an unknown time';
   openSheet('Drive and this device differ',`<p>Your Drive file <b>${FILE_NAME}</b> was last changed ${fmt(rt)}. This device has changes from ${fmt(lt)}. <b>Merge</b> keeps everything from both (a transaction you deleted on one side may come back). Or pick one side and the other is replaced.</p><div class="row"><button class="btn" id="cf-m">Merge both (recommended)</button><button class="btn alt" id="cf-d">Use the Drive version</button><button class="btn alt" id="cf-l">Keep this device’s version</button></div>`);
@@ -187,7 +188,7 @@ function compute(){
   Object.keys(CLS).forEach(k=>cls[k]={valueMYR:0,costMYR:0,unrealMYR:0,realizedMYR:0,divMYR:0,n:0});
   for(const r of rows){const a=r.a,f=a.currency==='MYR'?1:fxN;r.price=a.price||0;r.f=f;r.value=r.qty*r.price;r.valueMYR=r.value*f;r.unreal=r.value-r.cost;r.unrealMYR=r.valueMYR-r.costMYR;r.pct=r.costMYR>0?r.unrealMYR/r.costMYR:0;r.avg=r.qty?r.cost/r.qty:0;r.yoc=r.costMYR>0?r.div12MYR/r.costMYR:0;r.dayMYR=a.prevPrice>0?r.qty*(r.price-a.prevPrice)*f:0;
     tot.valueMYR+=r.valueMYR;tot.costMYR+=r.costMYR;tot.unrealMYR+=r.unrealMYR;tot.realizedMYR+=r.realizedMYR;tot.divMYR+=r.divMYR;tot.div12MYR+=r.div12MYR;tot.dayMYR+=r.dayMYR;
-    const c=cls[a.class]||cls.other;c.valueMYR+=r.valueMYR;c.costMYR+=r.costMYR;c.unrealMYR+=r.unrealMYR;c.realizedMYR+=r.realizedMYR;c.divMYR+=r.divMYR;if(r.qty>0)c.n++}
+    const c=cls[a.class]||cls.asnb;c.valueMYR+=r.valueMYR;c.costMYR+=r.costMYR;c.unrealMYR+=r.unrealMYR;c.realizedMYR+=r.realizedMYR;c.divMYR+=r.divMYR;if(r.qty>0)c.n++}
   rows.forEach(r=>r.w=tot.valueMYR>0?r.valueMYR/tot.valueMYR:0);
   tot.ret=tot.unrealMYR+tot.realizedMYR+tot.divMYR;
   return{rows,tot,cls,txs}
@@ -208,7 +209,7 @@ function draw(){
   const v=$('#view');
   if(!done){v.innerHTML=`<div class="card empty"><h2>Loading your portfolio…</h2><p>${UI.timeout?'This is taking longer than usual. Your saved data may not be reachable right now. Check your connection and keep this page open; it will fill in when it connects.':'Fetching your saved holdings.'}</p></div>`;return}
   const C=compute();
-  const f={overview:vOverview,holdings:vHoldings,daily:vDaily,stocks:vStocks,crypto:vCrypto,other:vOther,dividends:vDividends,ledger:vLedger}[UI.tab]||vOverview;
+  const f={overview:vOverview,holdings:vHoldings,daily:vDaily,stocks:vStocks,crypto:vCrypto,asnb:vAsnb,gold:vGold,reit:vReit,dividends:vDividends,ledger:vLedger}[UI.tab]||vOverview;
   v.innerHTML=f(C);
 }
 
@@ -229,7 +230,7 @@ function holdingsTable(rows,cls,showClass){
 function sectionCard(title,cls,C,extra){
   const rows=C.rows.filter(r=>r.a.class===cls),c=C.cls[cls];
   return`<section class="card" style="margin-bottom:14px"><div class="row" style="margin-bottom:8px"><div><h2><span class="dot" style="background:var(${CLS[cls].v})"></span>${title}</h2><p class="sub" style="margin:0">${c.n} holding${c.n===1?'':'s'} · ${money(c.valueMYR)} · <span class="${cc(c.unrealMYR)}">${sgn(c.unrealMYR)}</span> unrealised</p></div><span class="sp"></span><button class="btn alt" data-act="add" data-cls="${cls}">+ Add ${esc(CLS[cls].short)} holding</button></div>${extra||''}${holdingsTable(rows,cls)}</section>`}
-function priceTools(){return`<div class="row" style="margin-bottom:10px"><button class="btn alt" data-act="refresh">↻ Refresh prices</button><button class="btn alt" data-act="paste">Paste prices</button><span class="faint" style="font-size:12px">Refresh fetches US stocks and ETFs from Finnhub (needs your free key), crypto from CoinGecko and the USD/MYR rate. Bursa, ASB, funds and gold are manual: ✎ or paste.</span></div>`}
+function priceTools(){return`<div class="row" style="margin-bottom:10px"><button class="btn alt" data-act="refresh">↻ Refresh prices</button><button class="btn alt" data-act="paste">Paste prices</button><span class="faint" style="font-size:12px">Refresh fetches US stocks and ETFs from Finnhub (needs your free key), crypto from CoinGecko and the USD/MYR rate. Bursa, ASNB, gold and REITs are manual: ✎ or paste.</span></div>`}
 
 /* ---------- charts ---------- */
 const CH={};
@@ -339,11 +340,9 @@ function vHoldings(C){
   return`${priceTools()}<section class="card"><div class="row" style="margin-bottom:8px"><div><h2>All holdings</h2><p class="sub" style="margin:0">${n} position${n===1?'':'s'} · ${money(C.tot.valueMYR)} · <span class="${cc(C.tot.unrealMYR)}">${sgn(C.tot.unrealMYR)}</span> unrealised · ${sgnO(C.tot.unrealMYR)}</p></div><span class="sp"></span><button class="btn alt" data-act="add">+ Add</button></div>${holdingsTable(C.rows,null,true)}</section>`}
 function vStocks(C){return`${priceTools()}${sectionCard('Bursa Malaysia','bursa',C)}${sectionCard('US stocks & ETFs','us',C)}`}
 function vCrypto(C){return`${priceTools()}${sectionCard('Crypto','crypto',C)}`}
-function vOther(C){
-  const rows=C.rows.filter(r=>r.a.class==='other'&&r.qty>0),byK={};rows.forEach(r=>{const k=r.a.kind||'Other';byK[k]=(byK[k]||0)+r.valueMYR});
-  const ex=Object.keys(byK).length?`<div class="kpis" style="margin-bottom:12px">${Object.entries(byK).map(([k,v])=>kpi(esc(k),money(v))).join('')}</div>`:'';
-  return`${priceTools()}${sectionCard('ASB, funds, gold & REITs','other',C,ex)}`}
-
+const UNIT_HINT={asnb:'Quantity is units and price is per unit (ASB is usually RM 1.00). Prices are manual.',gold:'Quantity is grams and price is per gram. Prices are manual.',reit:'Quantity is units and price is per unit. Prices are manual: ✎ or paste.'};
+function vClass(cls,C){return`${priceTools()}${sectionCard(CLS[cls].label,cls,C,'<p class="faint" style="font-size:12px;margin:0 0 10px">'+UNIT_HINT[cls]+'</p>')}`}
+const vAsnb=C=>vClass('asnb',C),vGold=C=>vClass('gold',C),vReit=C=>vClass('reit',C);
 function vDividends(C){
   if(!C.rows.length)return vEmpty();
   const T=C.tot,byM={},pay=C.txs.filter(t=>t.type==='dividend').slice().reverse();
@@ -373,7 +372,6 @@ function openTx(init){
   <div id="f-newbox" hidden>
     <div class="f2">${field('f-class','Class',`<select id="f-class">${Object.keys(CLS).map(k=>`<option value="${k}"${k===cls0?' selected':''}>${esc(CLS[k].label)}</option>`).join('')}</select>`)}${field('f-cur','Currency',`<select id="f-cur"><option>MYR</option><option>USD</option></select>`)}</div>
     <div class="f2">${field('f-sym','Symbol',`<input id="f-sym" maxlength="20" placeholder="1155, AAPL, BTC, ASB…" autocomplete="off">`)}${field('f-name','Name',`<input id="f-name" maxlength="60" placeholder="Optional" autocomplete="off">`)}</div>
-    ${field('f-kind','Kind',`<select id="f-kind">${KINDS.map(k=>`<option>${k}</option>`).join('')}</select>`)}
   </div>
   <div class="f2">${field('f-date','Date',`<input id="f-date" type="date" value="${esc(t?t.date:ymd())}" max="${ymd()}">`)}${field('f-fx','USD→MYR rate on that day',`<input id="f-fx" inputmode="decimal" value="${t&&t.fx?t.fx:S.settings.fx}">`)}</div>
   <div id="f-trade" class="f3">${field('f-qty','Quantity',`<input id="f-qty" inputmode="decimal" value="${t&&t.qty!=null?t.qty:''}" placeholder="0">`)}${field('f-price','Price per unit',`<input id="f-price" inputmode="decimal" value="${t&&t.price!=null?t.price:''}" placeholder="0.00">`)}${field('f-fee','Fees',`<input id="f-fee" inputmode="decimal" value="${t&&t.fee?t.fee:''}" placeholder="0.00">`)}</div>
@@ -383,7 +381,7 @@ function openTx(init){
   <div class="row"><button class="btn" id="f-save">${t?'Save changes':'Save'}</button><button class="btn alt" data-act="close">Cancel</button></div>`);
   const g=id=>$('#'+id);
   const curOf=()=>g('f-asset').value==='__new'?g('f-cur').value:((S.assets[g('f-asset').value]||{}).currency||'MYR');
-  const upd=()=>{const nw=g('f-asset').value==='__new',c=curOf();g('f-newbox').hidden=!nw;g('f-kind-w').hidden=!(nw&&g('f-class').value==='other');g('f-fx-w').hidden=c!=='USD';g('f-trade').hidden=type==='dividend';g('f-divbox').hidden=type!=='dividend';
+  const upd=()=>{const nw=g('f-asset').value==='__new',c=curOf();g('f-newbox').hidden=!nw;g('f-fx-w').hidden=c!=='USD';g('f-trade').hidden=type==='dividend';g('f-divbox').hidden=type!=='dividend';
     $$('#f-type button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.ty===type));
     let s='';if(type==='dividend'){const a=num(g('f-amt').value);if(a>0)s=`Total ${nat(a,c)}${c==='USD'?` ≈ ${money(a*(num(g('f-fx').value)||fx()),'MYR')}`:''}`}else{const q=num(g('f-qty').value),p=num(g('f-price').value),f=num(g('f-fee').value)||0;if(q>0&&p>=0){const tt=q*p+(type==='buy'?f:-f);s=`${type==='buy'?'Total cost':'Net proceeds'} ${nat(tt,c,c==='MYR'?2:2)}${c==='USD'?` ≈ ${money(tt*(num(g('f-fx').value)||fx()),'MYR')}`:''}`}}g('f-prev').textContent=s};
   $$('#f-type button').forEach(b=>b.onclick=()=>{type=b.dataset.ty;upd()});
@@ -394,7 +392,7 @@ function openTx(init){
     const err=m=>{g('f-err').textContent=m;return null};
     const date=g('f-date').value;if(!/^\d{4}-\d\d-\d\d$/.test(date))return err('Choose a date.');
     let a;const nw=g('f-asset').value==='__new';
-    if(nw){const s=g('f-sym').value.trim().toUpperCase();if(!s)return err('Enter a symbol for the new asset.');const cl=g('f-class').value,id=aid(cl,s);a=S.assets[id]?{...S.assets[id]}:{id,symbol:s,name:g('f-name').value.trim(),class:cl,currency:g('f-cur').value};if(cl==='other'&&!a.kind)a.kind=g('f-kind').value}
+    if(nw){const s=g('f-sym').value.trim().toUpperCase();if(!s)return err('Enter a symbol for the new asset.');const cl=g('f-class').value,id=aid(cl,s);a=S.assets[id]?{...S.assets[id]}:{id,symbol:s,name:g('f-name').value.trim(),class:cl,currency:g('f-cur').value};}
     else a={...S.assets[g('f-asset').value]};
     if(!a.id)return err('Choose an asset.');
     const o={id:t?t.id:uid(),assetId:a.id,type,date,note:g('f-note').value.trim(),ts:t?t.ts:Date.now()};
@@ -412,7 +410,7 @@ function openAsset(id){
   const C=compute(),r=C.rows.find(x=>x.a.id===id);if(!r)return;const a=r.a,cu=a.currency;
   const list=r.txs.slice().reverse();
   openSheet(a.symbol+(a.name?' · '+a.name:''),`
-  <div class="stat-grid">${kpi('Holding',qf(r.qty),a.kind||CLS[a.class].short)}${kpi('Value',money(r.valueMYR),money(r.valueMYR,other(S.settings.cur)))}${kpi('Average cost',nat(r.avg,cu,cu==='MYR'?3:2),'cost '+money(r.costMYR))}${kpi('Latest price',nat(r.price,cu,cu==='MYR'?3:2),a.priceAt?'updated '+(ageDays(a)<=0?'today':ageDays(a)+' days ago'):'not dated')}${kpi('Unrealised',sgn(r.unrealMYR),pct(r.pct)+(cu==='MYR'?'':' incl. FX'),cc(r.unrealMYR))}${cu==='MYR'?'':kpi('Price-only P/L',nat(r.unreal,cu),'before currency moves',cc(r.unreal))}${kpi('Realised',sgn(r.realizedMYR),'from sales',cc(r.realizedMYR))}${kpi('Dividends',money(r.divMYR),r.qty>0?nf(r.yoc*100,2)+'% yield on cost (12m)':'')}</div>
+  <div class="stat-grid">${kpi('Holding',qf(r.qty),CLS[a.class].short)}${kpi('Value',money(r.valueMYR),money(r.valueMYR,other(S.settings.cur)))}${kpi('Average cost',nat(r.avg,cu,cu==='MYR'?3:2),'cost '+money(r.costMYR))}${kpi('Latest price',nat(r.price,cu,cu==='MYR'?3:2),a.priceAt?'updated '+(ageDays(a)<=0?'today':ageDays(a)+' days ago'):'not dated')}${kpi('Unrealised',sgn(r.unrealMYR),pct(r.pct)+(cu==='MYR'?'':' incl. FX'),cc(r.unrealMYR))}${cu==='MYR'?'':kpi('Price-only P/L',nat(r.unreal,cu),'before currency moves',cc(r.unreal))}${kpi('Realised',sgn(r.realizedMYR),'from sales',cc(r.realizedMYR))}${kpi('Dividends',money(r.divMYR),r.qty>0?nf(r.yoc*100,2)+'% yield on cost (12m)':'')}</div>
   <div class="row" style="margin-bottom:14px"><button class="btn" data-act="add" data-asset="${esc(a.id)}" data-type="buy">Buy more</button><button class="btn alt" data-act="add" data-asset="${esc(a.id)}" data-type="sell">Sell</button><button class="btn alt" data-act="add" data-asset="${esc(a.id)}" data-type="dividend">Dividend</button><button class="btn alt" data-act="price" data-id="${esc(a.id)}">Set price</button></div>
   <div class="tw"><table><thead><tr><th class="l">Date</th><th class="l">Type</th><th>Qty</th><th>Price</th><th>Total</th><th></th></tr></thead><tbody>${list.map(t=>`<tr><td class="l">${dfmt(t.date)}</td><td class="l"><span class="tag ${t.type}">${t.type}</span></td><td>${t.type==='dividend'?'':qf(t.qty)}</td><td>${t.type==='dividend'?'':nat(t.price,cu,cu==='MYR'?3:2)}</td><td>${nat(t.type==='dividend'?t.amount:t.qty*t.price,cu)}</td><td><button class="iconb" data-act="edit" data-id="${esc(t.id)}" aria-label="Edit">✎</button></td></tr>`).join('')||'<tr><td colspan="6" class="faint">No transactions.</td></tr>'}</tbody></table></div>
   <div class="sep"></div><button class="btn danger" id="a-del">Delete this asset and its history</button>`);
@@ -452,7 +450,7 @@ async function refreshPrices(){
   const list=Object.values(S.assets).filter(a=>held.has(a.id));
   if(!list.length){toast('Add a holding first');return}
   refreshing=true;toast('Refreshing prices…');
-  const out={prices:{},failed:[],manual:list.filter(a=>a.class==='bursa'||a.class==='other').map(a=>a.symbol)};
+  const out={prices:{},failed:[],manual:list.filter(a=>a.class!=='us'&&a.class!=='crypto').map(a=>a.symbol)};
   const us=list.filter(a=>a.class==='us'),cr=list.filter(a=>a.class==='crypto');
   try{
     try{const j=await(await fetch('https://open.er-api.com/v6/latest/USD')).json();if(j&&j.rates&&j.rates.MYR>0)out.fx=j.rates.MYR}catch(e){}
@@ -508,7 +506,7 @@ function openSettings(){
   let armed=false;$('#c-erase').onclick=function(){if(!armed){armed=true;this.textContent='Click again to erase all holdings, transactions and notes';setTimeout(()=>{armed=false;if(this.isConnected)this.textContent='Erase everything…'},4000)}else{eraseAll();closeSheet()}}}
 async function importBackup(o){
   if(!o||!Array.isArray(o.assets)||!Array.isArray(o.tx))throw new Error('bad');
-  let n=0;for(const a of o.assets){if(a&&typeof a.id==='string'&&a.symbol&&CLS[a.class]){S.assets[a.id]={...a};persist('assets',a.id);n++}}
+  let n=0;for(const a of o.assets){if(a&&typeof a.id==='string'&&a.symbol){S.assets[a.id]=normAsset({...a});persist('assets',a.id);n++}}
   for(const t of o.tx){if(t&&typeof t.id==='string'&&S.assets[t.assetId]&&['buy','sell','dividend'].includes(t.type)&&/^\d{4}-\d\d-\d\d$/.test(t.date)){S.tx[t.id]={...t};persist('tx',t.id)}}
   if(o.settings&&o.settings.targets){S.settings={...DEF(),...o.settings};persistMeta('settings')}
   if(o.daily&&o.daily.snaps){S.daily={snaps:{...S.daily.snaps,...o.daily.snaps},notes:{...S.daily.notes,...(o.daily.notes||{})}};persistMeta('daily')}
@@ -518,7 +516,7 @@ function eraseAll(){Object.keys(S.tx).forEach(id=>{delete S.tx[id];persist('tx',
 /* ---------- sample data ---------- */
 function loadSample(silent){
   const d=n=>ymd(new Date(Date.now()-n*864e5)),now=Date.now();
-  const A=[['bursa','1155','Malayan Banking','MYR','',9.9,9.7],['bursa','1295','Public Bank','MYR','',4.4,4.35],['bursa','5183','Petronas Chemicals','MYR','',5.6,5.75],['us','VOO','Vanguard S&P 500 ETF','USD','',560,553],['us','AAPL','Apple Inc.','USD','',240,243],['us','NVDA','NVIDIA Corp.','USD','',135,131],['crypto','BTC','Bitcoin','USD','',95000,93200],['crypto','ETH','Ethereum','USD','',3400,3510],['other','ASB','ASB units','MYR','ASB',1,1],['other','GOLD','Gold (grams)','MYR','Gold',480,476],['other','SAMPLEREIT','Sample REIT','MYR','REIT',1.3,1.28]];
+  const A=[['bursa','1155','Malayan Banking','MYR','',9.9,9.7],['bursa','1295','Public Bank','MYR','',4.4,4.35],['bursa','5183','Petronas Chemicals','MYR','',5.6,5.75],['us','VOO','Vanguard S&P 500 ETF','USD','',560,553],['us','AAPL','Apple Inc.','USD','',240,243],['us','NVDA','NVIDIA Corp.','USD','',135,131],['crypto','BTC','Bitcoin','USD','',95000,93200],['crypto','ETH','Ethereum','USD','',3400,3510],['asnb','ASB','ASB units','MYR','',1,1],['gold','GOLD','Gold (grams)','MYR','',480,476],['reit','SAMPLEREIT','Sample REIT','MYR','',1.3,1.28]];
   const T=[['1155','buy',320,200,8.6],['1155','buy',150,300,9.1],['1155','dividend',100,0,28],['1155','dividend',20,0,36],['1295','buy',280,500,4.1],['1295','dividend',60,0,40],['5183','buy',200,300,6.9],['5183','sell',40,100,6.0],['VOO','buy',300,3,480],['VOO','buy',120,2,525],['VOO','dividend',45,0,3.1],['AAPL','buy',250,8,205],['NVDA','buy',210,15,115],['NVDA','buy',90,10,128],['NVDA','sell',30,5,140],['BTC','buy',260,.02,62000],['BTC','buy',110,.015,88000],['ETH','buy',230,.5,2500],['ASB','buy',330,5000,1],['ASB','buy',200,3000,1],['ASB','dividend',45,0,140],['GOLD','buy',180,10,410],['SAMPLEREIT','buy',140,2000,1.2],['SAMPLEREIT','dividend',25,0,55],['ASB','buy',300,1000,1],['ASB','buy',270,500,1],['ASB','buy',240,500,1],['ASB','buy',170,500,1],['ASB','buy',140,500,1],['ASB','buy',110,800,1],['ASB','buy',80,500,1],['ASB','buy',50,500,1],['ASB','buy',21,500,1],['ASB','buy',3,500,1],['VOO','buy',270,1,490],['VOO','buy',210,1,505],['VOO','buy',75,1,540],['VOO','buy',14,1,556],['1155','buy',9,100,9.8],['BTC','buy',60,.005,91000],['BTC','buy',6,.004,94500],['ETH','buy',100,.1,3200],['1295','buy',5,200,4.38]];
   S.settings={...S.settings,fx:4.25,fxSet:true,seeded:true,goal:S.settings.goal||120000};persistMeta('settings');
   A.forEach(([c,s,n,cu,k,p,pp])=>{const a={id:aid(c,s),symbol:s,name:n,class:c,currency:cu,price:p,prevPrice:pp,priceAt:now,demo:true};if(k)a.kind=k;S.assets[a.id]=a;persist('assets',a.id)});

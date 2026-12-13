@@ -120,3 +120,6 @@ svg text{font-family:var(--sans)}
 :root{--s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--s5:#ee7fac;--s6:#008a17;--s7:#6a4ce2}
 @media (prefers-color-scheme:dark){:root{--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--s6:#0aac23;--s7:#9887ef}}
 code{background:var(--surface2);border:1px solid var(--line);border-radius:5px;padding:0 4px;font-size:12px}
+
+:root{--c-asnb:#6a4ce2;--c-gold:#f2a600;--c-reit:#ee7fac}
+@media (prefers-color-scheme:dark){:root{--c-asnb:#9887ef;--c-gold:#d28e05;--c-reit:#e24d8b}}
