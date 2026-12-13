@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ledger · Investment tracker</title>
+<meta name="description" content="Personal investment tracker: holdings, average buy price, P&L in MYR and USD, allocation, daily log. Saves to your own Google Drive.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><div class="logo">L</div><div><h1>Ledger</h1><p>Investment tracker</p></div></div>
+  <div class="ctrls">
+    <div class="seg" id="curSeg" role="group" aria-label="Display currency"><button data-act="cur" data-c="MYR" aria-pressed="true">MYR</button><button data-act="cur" data-c="USD" aria-pressed="false">USD</button></div>
+    <button class="chip" id="fxBtn" data-act="settings" title="Edit the USD to MYR rate">USD/MYR –</button>
+    <span class="sync busy" id="sync"><i></i><span>Connecting…</span></span>
+    <button class="ghost" id="driveBtn" data-act="conn">Connect Drive</button>
+    <button class="ghost" data-act="refresh">↻ Prices</button>
+    <button class="ghost" data-act="settings">Settings &amp; backup</button>
+  </div>
+</header>
+<div class="rule"></div>
+<nav id="tabs" role="tablist" aria-label="Sections"></nav>
+<div class="rule"></div>
+
+
+<main id="view" aria-live="polite"></main>
+
+
+<button class="fab" data-act="add">+ Add</button>
+<div class="ov" id="ov" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="shT"><div class="sh-head"><h2 id="shT"></h2><button class="x" data-act="close" aria-label="Close">✕</button></div><div id="shB"></div></div></div>
+<div id="tip" hidden></div>
+<div id="toast" hidden></div>
+<noscript><p style="padding:24px">Ledger needs JavaScript.</p></noscript>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="app.js"></script>
+</body>
+</html>
