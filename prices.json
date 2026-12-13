@@ -1,0 +1,104 @@
+{
+ "updated": "2026-12-13T20:59:32.513Z",
+ "fx": {
+  "USD": 4.168077
+ },
+ "latest": {
+  "crypto-btc": {
+   "p": 47968,
+   "prev": 0,
+   "date": "2026-12-13",
+   "src": "coingecko"
+  },
+  "crypto-eth": {
+   "p": 1478.54,
+   "prev": 0,
+   "date": "2026-12-13",
+   "src": "coingecko"
+  },
+  "crypto-bat": {
+   "p": 0.057014,
+   "prev": 0,
+   "date": "2026-12-13",
+   "src": "coingecko"
+  },
+  "crypto-algo": {
+   "p": 0.093848,
+   "prev": 0,
+   "date": "2026-12-13",
+   "src": "coingecko"
+  },
+  "crypto-cro": {
+   "p": 0.03274958,
+   "prev": 0,
+   "date": "2026-12-13",
+   "src": "coingecko"
+  },
+  "crypto-vet": {
+   "p": 0.00399427,
+   "prev": 0,
+   "date": "2026-12-13",
+   "src": "coingecko"
+  },
+  "us-aapl": {
+   "p": 338.65,
+   "prev": 345.87,
+   "date": "2026-12-11",
+   "src": "yahoo"
+  },
+  "us-goog": {
+   "p": 264.8,
+   "prev": 281.75,
+   "date": "2026-12-11",
+   "src": "yahoo"
+  },
+  "us-msft": {
+   "p": 439.91,
+   "prev": 450,
+   "date": "2026-12-11",
+   "src": "yahoo"
+  },
+  "us-spus": {
+   "p": 52.42,
+   "prev": 54.4,
+   "date": "2026-12-11",
+   "src": "yahoo"
+  },
+  "us-tsla": {
+   "p": 349.17,
+   "prev": 410.65,
+   "date": "2026-12-11",
+   "src": "yahoo"
+  }
+ },
+ "failed": [
+  "ISDW",
+  "SAFEMOON",
+  "PENTAS",
+  "NGL"
+ ],
+ "days": {
+  "2026-12-11": {
+   "p": {
+    "us-aapl": 338.65,
+    "us-goog": 264.8,
+    "us-msft": 439.91,
+    "us-spus": 52.42,
+    "us-tsla": 349.17
+   }
+  },
+  "2026-12-13": {
+   "p": {
+    "crypto-btc": 47968,
+    "crypto-eth": 1478.54,
+    "crypto-bat": 0.057014,
+    "crypto-algo": 0.093848,
+    "crypto-cro": 0.03274958,
+    "crypto-vet": 0.00399427
+   },
+   "fx": {
+    "USD": 4.168077
+   }
+  }
+ }
+}
