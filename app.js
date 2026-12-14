@@ -200,7 +200,7 @@ async function initStore(){
 /* ---------- calculations ---------- */
 function compute(){
   const fxN=fx(),by={};
-  Object.values(S.assets).forEach(a=>by[a.id]={a,qty:0,cost:0,costMYR:0,realized:0,realizedMYR:0,div:0,divMYR:0,div12MYR:0,dep:0,depMYR:0,wd:0,wdMYR:0,txs:[]});
+  Object.values(S.assets).forEach(a=>by[a.id]={a,qty:0,cost:0,costMYR:0,realized:0,realizedMYR:0,div:0,divMYR:0,divPLMYR:0,div12MYR:0,dep:0,depMYR:0,wd:0,wdMYR:0,txs:[]});
   const txs=Object.values(S.tx).sort((x,y)=>String(x.date).localeCompare(String(y.date))||(x.ts||0)-(y.ts||0));
   const cut=ymd(new Date(Date.now()-365*864e5));
   for(const t of txs){const r=by[t.assetId];if(!r)continue;r.txs.push(t);const f=r.a.currency==='MYR'?1:(t.fx>0?t.fx:rate(r.a.currency));
@@ -209,18 +209,18 @@ function compute(){
     else if(t.type==='split'){if(r.qty>0&&t.ratio>0)r.qty*=t.ratio}
     else if(t.type==='deposit'){r.dep+=t.amount||0;r.depMYR+=(t.amount||0)*f}
     else if(t.type==='withdraw'){r.wd+=t.amount||0;r.wdMYR+=(t.amount||0)*f}
-    else if(t.type==='dividend'){r.div+=t.amount||0;r.divMYR+=(t.amount||0)*f;if(t.date>=cut)r.div12MYR+=(t.amount||0)*f}}
+    else if(t.type==='dividend'){r.div+=t.amount||0;r.divMYR+=(t.amount||0)*f;if(r.a.mode!=='balance'||t.reinv===false)r.divPLMYR+=(t.amount||0)*f;if(t.date>=cut)r.div12MYR+=(t.amount||0)*f}}
   const fundCls=new Set();Object.values(by).forEach(r=>{if(r.a.mode==='funding'&&r.txs.length)fundCls.add(r.a.class)});
   const rows=Object.values(by),tot={valueMYR:0,costMYR:0,unrealMYR:0,realizedMYR:0,divMYR:0,div12MYR:0,dayMYR:0,ret:0},cls={};
-  Object.keys(CLS).forEach(k=>cls[k]={valueMYR:0,costMYR:0,unrealMYR:0,realizedMYR:0,divMYR:0,plMYR:0,inMYR:0,outMYR:0,fund:fundCls.has(k),fundNet:0,rowCost:0,n:0});
+  Object.keys(CLS).forEach(k=>cls[k]={valueMYR:0,costMYR:0,unrealMYR:0,realizedMYR:0,divMYR:0,divPLMYR:0,plMYR:0,inMYR:0,outMYR:0,fund:fundCls.has(k),fundNet:0,rowCost:0,n:0});
   for(const r of rows){const a=r.a,f=rate(a.currency),md=a.mode;r.price=a.price||0;r.f=f;
     if(md==='funding'){r.value=0;r.valueMYR=0;r.cost=r.dep-r.wd;r.costMYR=r.depMYR-r.wdMYR;r.unreal=0;r.unrealMYR=0;r.pct=0;r.avg=0;r.yoc=0;r.dayMYR=0;r.qty=0}
-    else if(md==='balance'){r.qty=r.price>0?1:0;r.value=r.price;r.valueMYR=r.value*f;if(a.cash){r.cost=r.value;r.costMYR=r.valueMYR}else{r.cost=r.dep-r.wd;r.costMYR=r.depMYR-r.wdMYR}r.unreal=r.value-r.cost;r.unrealMYR=r.valueMYR-r.costMYR;r.pct=r.costMYR>0?r.unrealMYR/r.costMYR:0;r.avg=0;r.yoc=0;r.dayMYR=0}
+    else if(md==='balance'){r.qty=r.price>0?1:0;r.value=r.price;r.valueMYR=r.value*f;if(a.cash){r.cost=r.value;r.costMYR=r.valueMYR}else{r.cost=r.dep-r.wd;r.costMYR=r.depMYR-r.wdMYR}r.unreal=r.value-r.cost;r.unrealMYR=r.valueMYR-r.costMYR;r.pct=r.costMYR>0?r.unrealMYR/r.costMYR:0;r.avg=0;r.yoc=r.costMYR>0?r.div12MYR/r.costMYR:0;r.dayMYR=0}
     else{r.value=r.qty*r.price;r.valueMYR=r.value*f;r.unreal=r.value-r.cost;r.unrealMYR=r.valueMYR-r.costMYR;r.pct=r.costMYR>0?r.unrealMYR/r.costMYR:0;r.avg=r.qty?r.cost/r.qty:0;r.yoc=r.costMYR>0?r.div12MYR/r.costMYR:0;r.dayMYR=a.prevPrice>0?r.qty*(r.price-a.prevPrice)*f:0}
-    const c=cls[a.class]||cls.asnb;c.valueMYR+=r.valueMYR;c.realizedMYR+=r.realizedMYR;c.divMYR+=r.divMYR;
+    const c=cls[a.class]||cls.asnb;c.valueMYR+=r.valueMYR;c.realizedMYR+=r.realizedMYR;c.divMYR+=r.divMYR;c.divPLMYR+=r.divPLMYR;
     if(md==='funding'){c.fundNet+=r.costMYR;c.inMYR+=r.depMYR;c.outMYR+=r.wdMYR}else{c.rowCost+=r.costMYR;if(r.qty>0)c.n++;if(md==='balance'&&!a.cash){c.inMYR+=r.depMYR;c.outMYR+=r.wdMYR}}
     tot.realizedMYR+=r.realizedMYR;tot.divMYR+=r.divMYR;tot.div12MYR+=r.div12MYR;tot.dayMYR+=r.dayMYR;tot.valueMYR+=r.valueMYR}
-  Object.values(cls).forEach(c=>{c.costMYR=c.fund?c.fundNet:c.rowCost;c.unrealMYR=c.valueMYR-c.costMYR;c.plMYR=c.unrealMYR+(c.fund?0:c.realizedMYR+c.divMYR);tot.costMYR+=c.costMYR;tot.unrealMYR+=c.unrealMYR;tot.ret+=c.plMYR});
+  Object.values(cls).forEach(c=>{c.costMYR=c.fund?c.fundNet:c.rowCost;c.unrealMYR=c.valueMYR-c.costMYR;c.plMYR=c.unrealMYR+(c.fund?0:c.realizedMYR+c.divPLMYR);tot.costMYR+=c.costMYR;tot.unrealMYR+=c.unrealMYR;tot.ret+=c.plMYR});
   rows.forEach(r=>r.w=tot.valueMYR>0?r.valueMYR/tot.valueMYR:0);
   return{rows,tot,cls,txs,fundCls}
 }
@@ -261,8 +261,8 @@ function holdingsTable(rows,cls,showClass){
   return h}
 function balanceTable(rows,showClass){
   rows=rows.filter(r=>r.a.mode==='balance').sort((x,y)=>y.valueMYR-x.valueMYR);if(!rows.length)return'';
-  const T=rows.reduce((s,r)=>({v:s.v+r.valueMYR,c:s.c+(r.a.cash?r.valueMYR:r.costMYR)}),{v:0,c:0});
-  return`<div class="tw"><table><thead><tr><th class="l">Account</th><th>Net invested</th><th>Balance</th><th>Profit / loss</th><th>Updated</th></tr></thead><tbody>${rows.map(r=>{const a=r.a,pl=a.cash?0:r.unrealMYR;return`<tr class="clk" data-act="asset" data-id="${esc(a.id)}"><td><span class="sym">${esc(a.symbol)}</span>${showClass?` <span class="tag">${esc(CLS[a.class].short)}</span>`:''}<div class="nm">${esc(a.name||'')}</div></td><td>${a.cash?'<span class="faint">–</span>':dual(r.costMYR)}</td><td>${dual(r.valueMYR)}<button class="iconb" data-act="price" data-id="${esc(a.id)}" aria-label="Update balance of ${esc(a.symbol)}" title="Update balance">✎</button></td><td class="${cc(pl)}">${a.cash?'<span class="faint">–</span>':`${arr(pl)} ${sgn(pl)}<span class="s">${r.costMYR>0?pct(r.pct):''} ${r.costMYR>0?'· ':''}${sgnO(pl)}</span>`}</td><td>${ageBadge(a)}</td></tr>`}).join('')}</tbody><tfoot><tr><td>Total</td><td></td><td>${dual(T.v)}</td><td></td><td></td></tr></tfoot></table></div>`}
+  const T=rows.reduce((s,r)=>({v:s.v+r.valueMYR,c:s.c+(r.a.cash?r.valueMYR:r.costMYR),d:s.d+r.divMYR}),{v:0,c:0,d:0});
+  return`<div class="tw"><table><thead><tr><th class="l">Account</th><th>Net invested</th><th>Balance</th><th>Profit / loss</th><th>Dividends</th><th>Updated</th></tr></thead><tbody>${rows.map(r=>{const a=r.a,pl=a.cash?0:r.unrealMYR+r.divPLMYR;return`<tr class="clk" data-act="asset" data-id="${esc(a.id)}"><td><span class="sym">${esc(a.symbol)}</span>${showClass?` <span class="tag">${esc(CLS[a.class].short)}</span>`:''}<div class="nm">${esc(a.name||'')}</div></td><td>${a.cash?'<span class="faint">–</span>':dual(r.costMYR)}</td><td>${dual(r.valueMYR)}<button class="iconb" data-act="price" data-id="${esc(a.id)}" aria-label="Update balance of ${esc(a.symbol)}" title="Update balance">✎</button></td><td class="${cc(pl)}">${a.cash?'<span class="faint">–</span>':`${arr(pl)} ${sgn(pl)}<span class="s">${r.costMYR>0?pct(pl/r.costMYR):''} ${r.costMYR>0?'· ':''}${sgnO(pl)}</span>`}</td><td>${r.divMYR>0?dual(r.divMYR):'<span class="faint">–</span>'}</td><td>${ageBadge(a)}</td></tr>`}).join('')}</tbody><tfoot><tr><td>Total</td><td></td><td>${dual(T.v)}</td><td></td><td>${T.d>0?dual(T.d):''}</td><td></td></tr></tfoot></table></div>`}
 function flowsTable(cls,C,limit){
   const list=C.txs.filter(t=>(t.type==='deposit'||t.type==='withdraw')&&(S.assets[t.assetId]||{}).class===cls&&!(S.assets[t.assetId]||{}).cash).reverse();
   if(!list.length)return'';
@@ -272,10 +272,10 @@ function priceTools(){return`<div class="row" style="margin-bottom:10px"><button
 const CLS_HINT={us:'Stock prices come from Finnhub. Money you send to your brokers (WeBull, IBKR…) goes in Money in and out, in MYR, so profit is measured against what you really put in.',bursa:'Bursa prices are entered by hand (Finnhub free has no Bursa).',crypto:'Add each coin as a holding, or track one account with deposits, withdrawals and a balance.',asnb:'Track each fund as an account: record deposits and withdrawals, then update the balance when you check it.',unittrust:'Track as an account: deposits, withdrawals and your latest balance.',robo:'Track as an account: deposits, withdrawals and your latest balance.',gold:'Track as an account (e.g. HelloGold, Versa) with a balance, or as holdings in grams.',reit:'Add holdings in units, or track one account with a balance.',mmf:'Track as an account: deposits, withdrawals and your latest balance.',cash:'Cash is counted in your total but not as invested money. Update each balance by hand.'};
 function vClass(cls,C){
   const c=C.cls[cls],rows=C.rows.filter(r=>r.a.class===cls&&r.a.mode!=='funding'),pos=rows.filter(r=>!r.a.mode),acc=rows.filter(r=>r.a.mode==='balance'),kind=CLS[cls].kind,cash=cls==='cash',o=other(S.settings.cur);
-  const btn=(kind==='pos'?`<button class="btn alt" data-act="add" data-cls="${cls}">+ Add holding</button><button class="btn alt" data-act="add" data-cls="${cls}" data-type="deposit" data-fund="${cls}">+ Deposit / withdraw</button>`:`<button class="btn alt" data-act="add" data-cls="${cls}" data-new="account">+ Add ${cash?'balance':'account'}</button>${cash?'':`<button class="btn alt" data-act="add" data-cls="${cls}" data-type="deposit">+ Deposit</button><button class="btn alt" data-act="add" data-cls="${cls}" data-type="withdraw">− Withdraw</button>`}`);
+  const btn=(kind==='pos'?`<button class="btn alt" data-act="add" data-cls="${cls}">+ Add holding</button><button class="btn alt" data-act="add" data-cls="${cls}" data-type="deposit" data-fund="${cls}">+ Deposit / withdraw</button>`:`<button class="btn alt" data-act="add" data-cls="${cls}" data-new="account">+ Add ${cash?'balance':'account'}</button>${cash?'':`<button class="btn alt" data-act="add" data-cls="${cls}" data-type="deposit">+ Deposit</button><button class="btn alt" data-act="add" data-cls="${cls}" data-type="withdraw">− Withdraw</button><button class="btn alt" data-act="add" data-cls="${cls}" data-type="dividend">+ Dividend</button>`}`);
   const kp=[kpi('Value',money(c.valueMYR),money(c.valueMYR,o))];
   if(cash){const by={};rows.filter(r=>r.a.mode==='balance').forEach(r=>{by[r.a.currency]=(by[r.a.currency]||0)+r.value});Object.entries(by).forEach(([c,v])=>kp.push(kpi('Cash '+c,nat(v,c),c==='MYR'?money(v):money(v*rate(c)))))}
-  if(!cash){kp.push(kpi('Net invested',money(c.costMYR),c.inMYR||c.outMYR?`in ${money(c.inMYR,S.settings.cur,0)} · out ${money(c.outMYR,S.settings.cur,0)}`:''));kp.push(kpi('Profit / loss',sgn(c.plMYR),(c.costMYR>0?pct(c.plMYR/c.costMYR)+' on invested · ':'')+sgnO(c.plMYR),cc(c.plMYR)))}
+  if(!cash){kp.push(kpi('Net invested',money(c.costMYR),c.inMYR||c.outMYR?`in ${money(c.inMYR,S.settings.cur,0)} · out ${money(c.outMYR,S.settings.cur,0)}`:''));kp.push(kpi('Profit / loss',sgn(c.plMYR),(c.costMYR>0?pct(c.plMYR/c.costMYR)+' on invested · ':'')+sgnO(c.plMYR),cc(c.plMYR)));if(c.divMYR>0)kp.push(kpi('Dividends',money(c.divMYR),'all time'))}
   return`${kind==='pos'?priceTools():''}<section class="card" style="margin-bottom:14px"><div class="row" style="margin-bottom:8px"><div><h2><span class="dot" style="background:var(${CLS[cls].v})"></span>${esc(CLS[cls].label)}</h2><p class="sub" style="margin:0">${esc(CLS_HINT[cls])}</p></div><span class="sp"></span>${btn}</div>
   ${rows.length||c.inMYR?`<div class="kpis" style="margin:12px 0">${kp.join('')}</div>`:''}
   ${pos.length?holdingsTable(pos,cls):''}${acc.length?balanceTable(acc):''}${!rows.length?`<div class="empty small">Nothing here yet.</div>`:''}
@@ -370,7 +370,7 @@ function dailyRows(C){
     else if(t.type==='sell'){if(!inFunded)flow[k]=(flow[k]||0)-(t.qty*t.price-(t.fee||0))*f}
     else if(t.type==='deposit')flow[k]=(flow[k]||0)+(t.amount||0)*f;
     else if(t.type==='withdraw')flow[k]=(flow[k]||0)-(t.amount||0)*f;
-    else if(t.type==='dividend')div[k]=(div[k]||0)+(t.amount||0)*f});
+    else if(t.type==='dividend'){div[k]=(div[k]||0)+(t.amount||0)*f;if(a.mode==='balance'&&t.reinv===false)flow[k]=(flow[k]||0)-(t.amount||0)*f}});
   const today=ymd(),d=new Date(dates[0]+'T12:00:00'),end=new Date(today+'T12:00:00'),live=C.tot.valueMYR-C.cls.cash.valueMYR,rows=[];
   let inv=0,val=null,guard=0;
   while(d<=end&&guard++<5000){const k=ymd(d),open=inv,fl=flow[k]||0,s=snaps[k],pv=val;let src;inv+=fl;
@@ -420,16 +420,34 @@ function vHistory(C){
   return`<section class="card"><div class="row" style="margin-bottom:8px"><div><h2>Price history</h2><p class="sub" style="margin:0">One saved price per holding per day, so you can look back at what it was.</p></div><span class="sp"></span><select id="hsel" aria-label="Asset for chart" style="border:1px solid var(--line);background:var(--surface2);border-radius:10px;padding:8px 11px">${as.map(a=>`<option value="${esc(a.id)}"${a.id===sel?' selected':''}>${esc(a.symbol)}${a.name?' · '+esc(a.name):''}</option>`).join('')}</select><button class="btn alt" data-act="histcsv">Download .csv</button></div>${simpleLine('hp',pts,a0.symbol+' price',v=>nat(v,a0.currency))}</section>
   <section class="card" style="margin-top:14px"><div class="row" style="margin-bottom:8px"><h2 style="margin:0">Day by day</h2><span class="sp"></span><div class="seg"><button data-act="hm" data-m="price" aria-pressed="${m==='price'}">Price</button><button data-act="hm" data-m="value" aria-pressed="${m==='value'}">Value</button><button data-act="hm" data-m="qty" aria-pressed="${m==='qty'}">Quantity</button></div></div><div class="tw"><table><thead><tr><th class="l">Date</th>${as.map(a=>`<th>${esc(a.symbol)}</th>`).join('')}</tr></thead><tbody>${ds.slice(0,lim).map(d=>`<tr><td class="l">${dfmt(d)}</td>${as.map(a=>`<td>${cell(a,d)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>${ds.length>lim?`<div class="row" style="margin-top:8px"><button class="btn alt" data-act="hmore">Show older (${ds.length-lim} more)</button></div>`:''}</section>`}
 function histCsv(){const rows=[['Date','Symbol','Currency','Price']];Object.entries(S.hist).forEach(([id,h])=>{const a=S.assets[id];if(!a||a.mode)return;Object.keys(h).sort().forEach(d=>rows.push([d,a.symbol,a.currency,h[d]]))});return rows.map(r=>r.map(csvc).join(',')).join('\n')}
+function divList(C){return C.txs.filter(t=>t.type==='dividend').map(t=>{const a=S.assets[t.assetId];if(!a)return null;const f=a.currency==='MYR'?1:(t.fx>0?t.fx:rate(a.currency));return{t,a,cls:a.class,myr:(t.amount||0)*f,how:a.mode==='balance'?(t.reinv===false?'Paid out':'Reinvested'):'Cash'}}).filter(Boolean).reverse()}
 function vDividends(C){
   if(!C.rows.length)return vEmpty();
-  const T=C.tot,byM={},pay=C.txs.filter(t=>t.type==='dividend').slice().reverse();
-  pay.forEach(t=>{const a=S.assets[t.assetId],f=a&&a.currency==='MYR'?1:(t.fx>0?t.fx:rate(a?a.currency:'USD'));const k=t.date.slice(0,7);byM[k]=(byM[k]||0)+(t.amount||0)*f});
-  const per=C.rows.filter(r=>r.divMYR>0).sort((a,b)=>b.div12MYR-a.div12MYR);
-  const yoc=T.costMYR>0?T.div12MYR/T.costMYR:0;
-  return`<section class="card"><h2>Dividend income</h2><p class="sub">Money your holdings paid you, shown in ${S.settings.cur}</p><div class="kpis">${kpi('Last 12 months',money(T.div12MYR),money(T.div12MYR,other(S.settings.cur)))}${kpi('Per month (avg)',money(T.div12MYR/12))}${kpi('Yield on cost',nf(yoc*100,2)+'%','12-month dividends ÷ cost')}${kpi('All time',money(T.divMYR))}</div><div style="margin-top:14px">${monthBars(byM)}</div></section>
-  <section class="card" style="margin-top:14px"><h2>By holding</h2>${per.length?`<div class="tw"><table><thead><tr><th class="l">Asset</th><th>Last 12 months</th><th>All time</th><th>Yield on cost</th><th>Last payout</th></tr></thead><tbody>${per.map(r=>{const last=r.txs.filter(t=>t.type==='dividend').slice(-1)[0];return`<tr class="clk" data-act="asset" data-id="${esc(r.a.id)}"><td><span class="sym">${esc(r.a.symbol)}</span><div class="nm">${esc(r.a.name||'')}</div></td><td>${money(r.div12MYR)}</td><td>${money(r.divMYR)}</td><td>${r.qty>0?nf(r.yoc*100,2)+'%':'<span class="faint">closed</span>'}</td><td>${last?dfmt(last.date):'–'}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty small">No dividends yet. Choose <b>+ Add</b> then <b>Dividend</b> when one is paid.</div>'}</section>
-  <div class="row" style="margin-top:14px"><button class="btn" data-act="add" data-type="dividend">+ Record dividend</button></div>`}
-
+  const all=divList(C),cut=ymd(new Date(Date.now()-365*864e5)),cl=UI.dcls||'all',per=UI.dper||'all',lim=UI.dlim||40;
+  const inCls=x=>cl==='all'||x.cls===cl,list0=all.filter(inCls);
+  const years=[...new Set(all.map(x=>x.t.date.slice(0,4)))].sort().reverse();
+  const inPer=x=>per==='all'||(per==='12m'?x.t.date>=cut:x.t.date.startsWith(per));
+  const list=list0.filter(inPer),sum=a=>a.reduce((s,x)=>s+x.myr,0);
+  const s12=sum(list0.filter(x=>x.t.date>=cut)),sAll=sum(list0),sPer=sum(list);
+  const rowsC=C.rows.filter(r=>r.a.mode!=='funding'&&(cl==='all'||r.a.class===cl)&&!r.a.cash),cost=rowsC.reduce((s,r)=>s+r.costMYR,0);
+  const byM={};list0.forEach(x=>{const k=x.t.date.slice(0,7);byM[k]=(byM[k]||0)+x.myr});
+  const perLabel=per==='all'?'All time':per==='12m'?'Last 12 months':per;
+  const classes=Object.keys(CLS).filter(k=>k!=='cash'&&(C.rows.some(r=>r.a.class===k&&r.a.mode!=='funding')||all.some(x=>x.cls===k)));
+  const chips=`<div class="seg" style="flex-wrap:wrap">${[['all','All classes'],...classes.map(k=>[k,CLS[k].short])].map(([k,l])=>`<button data-act="dcls" data-k="${k}" aria-pressed="${cl===k}">${esc(l)}</button>`).join('')}</div>`;
+  const byCls=classes.map(k=>{const x=all.filter(y=>y.cls===k);return{k,y12:sum(x.filter(y=>y.t.date>=cut)),all:sum(x),n:x.length}}).filter(r=>r.n);
+  const hold={};list.forEach(x=>{(hold[x.a.id]=hold[x.a.id]||{a:x.a,sum:0,last:''}).sum+=x.myr;if(x.t.date>hold[x.a.id].last)hold[x.a.id].last=x.t.date});
+  const allBy={};list0.forEach(x=>allBy[x.a.id]=(allBy[x.a.id]||0)+x.myr);
+  const hrows=Object.values(hold).sort((p,q)=>q.sum-p.sum);
+  const rr=C.rows.reduce((m,r)=>(m[r.a.id]=r,m),{});
+  return`<section class="card"><div class="row" style="margin-bottom:10px"><div><h2>Dividend income</h2><p class="sub" style="margin:0">Dividends, distributions and payouts from every class, shown in ${S.settings.cur}. Positions pay cash. Accounts (ASNB, unit trust, robo…) can be reinvested or paid out.</p></div></div>
+  ${chips}
+  <div class="row" style="margin:12px 0 0"><label class="faint" style="font-size:12px" for="dper">Period</label><select id="dper" data-dper style="max-width:180px"><option value="all"${per==='all'?' selected':''}>All time</option><option value="12m"${per==='12m'?' selected':''}>Last 12 months</option>${years.map(y=>`<option value="${y}"${per===y?' selected':''}>${y}</option>`).join('')}</select></div>
+  <div class="kpis" style="margin-top:12px">${kpi(perLabel,money(sPer),money(sPer,other(S.settings.cur)))}${kpi('Last 12 months',money(s12),money(s12,other(S.settings.cur)))}${kpi('Per month (avg, 12m)',money(s12/12))}${kpi('Yield on cost',cost>0?nf(s12/cost*100,2)+'%':'–','12-month payouts ÷ net cost')}${kpi('All time',money(sAll),all.filter(inCls).length+' payouts')}</div>
+  <div style="margin-top:14px">${list0.length?monthBars(byM):''}</div></section>
+  ${cl==='all'&&byCls.length?`<section class="card" style="margin-top:14px"><h2>By class</h2><div class="tw"><table><thead><tr><th class="l">Class</th><th>Last 12 months</th><th>All time</th><th>Payouts</th></tr></thead><tbody>${byCls.map(r=>`<tr class="clk" data-act="dcls" data-k="${r.k}"><td class="l"><span class="dot" style="background:var(${CLS[r.k].v})"></span> ${esc(CLS[r.k].label)}</td><td>${money(r.y12)}</td><td>${money(r.all)}</td><td>${r.n}</td></tr>`).join('')}</tbody></table></div></section>`:''}
+  <section class="card" style="margin-top:14px"><h2>By holding</h2>${hrows.length?`<div class="tw"><table><thead><tr><th class="l">Asset</th><th>${esc(perLabel)}</th><th>${per==='all'?'Last 12 months':'All time'}</th><th>Yield on cost</th><th>Last payout</th></tr></thead><tbody>${hrows.map(h=>{const r=rr[h.a.id];return`<tr class="clk" data-act="asset" data-id="${esc(h.a.id)}"><td><span class="sym">${esc(h.a.symbol)}</span> <span class="tag">${esc(CLS[h.a.class].short)}</span><div class="nm">${esc(h.a.name||'')}</div></td><td>${money(h.sum)}</td><td>${per==='all'?money((rr[h.a.id]||{}).div12MYR||0):money(allBy[h.a.id]||0)}</td><td>${r&&r.qty>0?nf(r.yoc*100,2)+'%':'<span class="faint">closed</span>'}</td><td>${dfmt(h.last)}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty small">No dividends here yet. Choose <b>+ Record dividend</b> when one is paid.</div>'}</section>
+  <section class="card" style="margin-top:14px"><div class="row" style="margin-bottom:8px"><h2 style="margin:0">Every payout</h2><span class="sp"></span><button class="btn alt" data-act="dcsv">Download CSV</button></div>${list.length?`<div class="tw"><table><thead><tr><th class="l">Date</th><th class="l">Asset</th><th class="l">Class</th><th>Amount</th><th>In ${S.settings.cur}</th><th class="l">What happened</th><th class="l">Note</th><th></th></tr></thead><tbody>${list.slice(0,lim).map(x=>`<tr><td class="l">${dfmt(x.t.date)}</td><td class="l">${esc(assetLabel(x.a))}</td><td class="l"><span class="tag">${esc(CLS[x.cls].short)}</span></td><td>${nat(x.t.amount||0,x.a.currency)}</td><td>${money(x.myr)}</td><td class="l">${x.how}</td><td class="l note-c">${esc(x.t.note||'')}</td><td><button class="iconb" data-act="edit" data-id="${esc(x.t.id)}" aria-label="Edit">✎</button><button class="iconb" data-act="deltx" data-id="${esc(x.t.id)}" aria-label="Delete">✕</button></td></tr>`).join('')}</tbody></table></div>${list.length>lim?`<div class="row" style="margin-top:8px"><button class="btn alt" data-act="pmore">Show older</button></div>`:''}`:'<div class="empty small">Nothing in this selection.</div>'}</section>
+  <div class="row" style="margin-top:14px"><button class="btn" data-act="add" data-type="dividend"${cl!=='all'?` data-cls="${cl}"`:''}>+ Record dividend</button></div>`}
 function vLedger(C){
   if(!C.rows.length)return vEmpty();
   const list=C.txs.slice().reverse();
@@ -443,7 +461,7 @@ function openTx(init){
   const all=Object.values(S.assets).concat(virt?[virt]:[]).sort((a,b)=>a.symbol.localeCompare(b.symbol));
   const find=id=>S.assets[id]||(virt&&virt.id===id?virt:null);
   let sel=t?t.assetId:(init.assetId||fid||null);
-  if(!sel){const want=init.type==='deposit'||init.type==='withdraw';const c=all.filter(a=>(!init.cls||a.class===init.cls)&&(want?a.mode:!a.mode)&&!(init.cls&&!want&&a.mode));sel=init.new||(init.cls&&!c.length)||!all.length?'__new':(c[0]||all.find(a=>!a.mode)||all[0]).id}
+  if(!sel){const want=init.type==='deposit'||init.type==='withdraw'||(init.type==='dividend'&&init.cls&&CLS[init.cls].kind==='acct');const c=all.filter(a=>(!init.cls||a.class===init.cls)&&(want?a.mode:!a.mode)&&!(init.cls&&!want&&a.mode));sel=init.new||(init.cls&&!c.length)||!all.length?'__new':(c[0]||all.find(a=>!a.mode)||all[0]).id}
   const opts=Object.keys(CLS).map(k=>{const l=all.filter(a=>a.class===k);return l.length?`<optgroup label="${esc(CLS[k].label)}">${l.map(a=>`<option value="${esc(a.id)}"${a.id===sel?' selected':''}>${esc(assetLabel(a))}${a.mode==='funding'?'':' · '+esc(a.name||'')}</option>`).join('')}</optgroup>`:''}).join('');
   const cls0=init.cls||(find(sel)||{}).class||'us',kind0=init.new==='account'||(init.cls&&CLS[init.cls].kind==='acct'&&!(init.type==='buy'))?'account':'holding';
   let type=t?t.type:(init.type||null);
@@ -458,7 +476,7 @@ function openTx(init){
   </div>
   <div class="f2">${field('f-date','Date',`<input id="f-date" type="date" value="${esc(t?t.date:ymd())}" max="${ymd()}">`)}${field('f-fx','Rate to MYR on that day (1 unit of the currency = ? MYR)',`<input id="f-fx" inputmode="decimal" value="${t&&t.fx?t.fx:S.settings.fx}">`)}</div>
   <div id="f-trade" class="f3">${field('f-qty','Quantity',`<input id="f-qty" inputmode="decimal" value="${t&&t.qty!=null?t.qty:''}" placeholder="0">`)}${field('f-price','Price per unit',`<input id="f-price" inputmode="decimal" value="${t&&t.price!=null?t.price:''}" placeholder="0.00">`)}${field('f-fee','Fees',`<input id="f-fee" inputmode="decimal" value="${t&&t.fee&&t.type!=='deposit'&&t.type!=='withdraw'?t.fee:''}" placeholder="0.00">`)}</div>
-  <div id="f-divbox" hidden>${field('f-amt','Dividend received (total, in the asset’s currency)',`<input id="f-amt" inputmode="decimal" value="${t&&t.type==='dividend'?t.amount:''}" placeholder="0.00">`)}</div>
+  <div id="f-divbox" hidden>${field('f-amt','Dividend or payout received (total, in the asset’s currency)',`<input id="f-amt" inputmode="decimal" value="${t&&t.type==='dividend'?t.amount:''}" placeholder="0.00">`)}<div id="f-reinv-w">${field('f-reinv','What happened to it?',`<select id="f-reinv"><option value="inc"${t&&t.reinv!==false?' selected':''}>Added to the balance, and the balance already includes it</option><option value="add">Added to the balance, so add it to the balance now</option><option value="out"${t&&t.reinv===false?' selected':''}>Paid out to me (not in the balance)</option></select>`)}</div></div>
   <div id="f-splitbox" hidden>${field('f-ratio','Split ratio (new shares for each old one, e.g. 20 for 20-for-1)',`<input id="f-ratio" inputmode="decimal" value="${t&&t.ratio?t.ratio:''}" placeholder="2">`)}</div>
   <div id="f-flowbox" hidden><div class="f2">${field('f-famt','Amount (total paid in or received, fees included)',`<input id="f-famt" inputmode="decimal" value="${t&&(t.type==='deposit'||t.type==='withdraw')?t.amount:''}" placeholder="0.00">`)}${field('f-ffee','Of which fees',`<input id="f-ffee" inputmode="decimal" value="${t&&(t.type==='deposit'||t.type==='withdraw')&&t.fee?t.fee:''}" placeholder="0.00">`)}</div>${field('f-plat','Platform',`<input id="f-plat" list="plats" maxlength="40" value="${esc(t&&t.platform||'')}" placeholder="WeBull, Luno, Versa…" autocomplete="off"><datalist id="plats">${[...new Set(Object.values(S.tx).map(x=>x.platform).filter(Boolean))].map(p=>`<option value="${esc(p)}">`).join('')}</datalist>`)}<label class="chk" id="f-adj-w" style="display:flex;gap:8px;align-items:center;font-size:13px;margin:4px 0 10px"><input type="checkbox" id="f-adj" checked> Also change the account balance by this amount</label></div>
   ${field('f-note','Note',`<input id="f-note" maxlength="200" value="${esc(t?t.note||'':'')}" placeholder="Optional">`)}
@@ -467,12 +485,12 @@ function openTx(init){
   const g=id=>$('#'+id),isNew=()=>g('f-asset').value==='__new';
   const modeNow=()=>isNew()?(g('f-kind').value==='account'?'balance':''):((find(g('f-asset').value)||{}).mode||'');
   const curOf=()=>isNew()?g('f-cur').value:((find(g('f-asset').value)||{}).currency||'MYR');
-  const typesFor=()=>modeNow()?['deposit','withdraw']:['buy','sell','dividend','split'];
+  const typesFor=()=>modeNow()?['deposit','withdraw','dividend']:['buy','sell','dividend','split'];
   let lc=null;const upd=()=>{const nw=isNew(),c=curOf(),ts=typesFor();if(!ts.includes(type))type=ts.includes(init.type)?init.type:ts[0];
     g('f-newbox').hidden=!nw;$$('.acct-only').forEach(e=>e.hidden=g('f-kind').value!=='account');g('f-fx-w').hidden=c==='MYR';if(lc!==c){lc=c;if(!t&&c!=='MYR')g('f-fx').value=rate(c)}
     $('#f-type').innerHTML=ts.map(k=>`<button data-ty="${k}" aria-pressed="${k===type}">${k[0].toUpperCase()+k.slice(1)}</button>`).join('');
     $$('#f-type button').forEach(b=>b.onclick=()=>{type=b.dataset.ty;upd()});
-    const fl=type==='deposit'||type==='withdraw';g('f-trade').hidden=!(type==='buy'||type==='sell');g('f-divbox').hidden=type!=='dividend';g('f-splitbox').hidden=type!=='split';g('f-flowbox').hidden=!fl;g('f-adj-w').hidden=!(fl&&(isNew()||modeNow()==='balance')&&!t);
+    const fl=type==='deposit'||type==='withdraw';g('f-trade').hidden=!(type==='buy'||type==='sell');g('f-divbox').hidden=type!=='dividend';g('f-reinv-w').hidden=modeNow()!=='balance';g('f-splitbox').hidden=type!=='split';g('f-flowbox').hidden=!fl;g('f-adj-w').hidden=!(fl&&(isNew()||modeNow()==='balance')&&!t);
     let s='';if(type==='dividend'){const a=num(g('f-amt').value);if(a>0)s=`Total ${nat(a,c)}${c!=='MYR'?` ≈ ${money(a*(num(g('f-fx').value)||rate(c)),'MYR')}`:''}`}
     else if(fl){const a=num(g('f-famt').value);if(a>0)s=`${type==='deposit'?'Money in':'Money out'} ${nat(a,c)}${c!=='MYR'?` ≈ ${money(a*(num(g('f-fx').value)||rate(c)),'MYR')}`:''}`}
     else if(type==='buy'||type==='sell'){const q=num(g('f-qty').value),p=num(g('f-price').value),f=num(g('f-fee').value)||0;if(q>0&&p>=0){const tt=q*p+(type==='buy'?f:-f);s=`${type==='buy'?'Total cost':'Net proceeds'} ${nat(tt,c,2)}${c!=='MYR'?` ≈ ${money(tt*(num(g('f-fx').value)||rate(c)),'MYR')}`:''}`}}
@@ -490,7 +508,7 @@ function openTx(init){
     if(!a||!a.id)return err('Choose an asset.');
     const o={id:t?t.id:uid(),assetId:a.id,type,date,note:g('f-note').value.trim(),ts:t?t.ts:Date.now()};
     if(a.currency!=='MYR'){const f=num(g('f-fx').value);if(!(f>0))return err('Enter the '+a.currency+'→MYR rate.');o.fx=f}
-    if(type==='dividend'){const am=num(g('f-amt').value);if(!(am>0))return err('Enter the dividend amount.');o.amount=am}
+    if(type==='dividend'){const am=num(g('f-amt').value);if(!(am>0))return err('Enter the dividend amount.');o.amount=am;if(a.mode==='balance'||(nw&&md==='balance')){const m=g('f-reinv').value;o.reinv=m!=='out';if(m==='add'&&!t){a.price=(a.price||0)+am;a.priceAt=Date.now()}}}
     else if(type==='split'){const r=num(g('f-ratio').value);if(!(r>0))return err('Enter the split ratio.');o.ratio=r}
     else if(type==='deposit'||type==='withdraw'){const am=num(g('f-famt').value),fe=num(g('f-ffee').value)||0;if(!(am>0))return err('Enter the amount.');if(fe<0)return err('Fees cannot be negative.');o.amount=am;if(fe)o.fee=fe;const pl=g('f-plat').value.trim();if(pl)o.platform=pl;
       if(!t&&a.mode==='balance'&&g('f-adj').checked&&!(a.price>0&&nw&&g('f-bal').value.trim()!=='')){a.price=Math.max(0,(a.price||0)+(type==='deposit'?am:-am));a.priceAt=Date.now()}}
@@ -504,11 +522,11 @@ function openTx(init){
 /* ---------- asset detail, price, paste, notes ---------- */
 function openAsset(id){
   const C=compute(),r=C.rows.find(x=>x.a.id===id);if(!r)return;const a=r.a,cu=a.currency,bal=a.mode==='balance',fnd=a.mode==='funding';
-  const list=r.txs.slice().reverse(),row=t=>{const fl=t.type==='deposit'||t.type==='withdraw'||t.type==='dividend',sp=t.type==='split';return`<tr><td class="l">${dfmt(t.date)}</td><td class="l"><span class="tag ${t.type}">${t.type}</span>${t.platform?' <span class="nm">'+esc(t.platform)+'</span>':''}</td><td>${fl||sp?(sp?'×'+t.ratio:''):qf(t.qty)}</td><td>${fl||sp?'':nat(t.price,cu,cu==='MYR'?3:2)}</td><td>${sp?'':nat(fl?t.amount:t.qty*t.price,cu)}</td><td><button class="iconb" data-act="edit" data-id="${esc(t.id)}" aria-label="Edit">✎</button></td></tr>`};
+  const list=r.txs.slice().reverse(),row=t=>{const fl=t.type==='deposit'||t.type==='withdraw'||t.type==='dividend',sp=t.type==='split';return`<tr><td class="l">${dfmt(t.date)}</td><td class="l"><span class="tag ${t.type}">${t.type}</span>${t.type==='dividend'&&bal?' <span class="nm">'+(t.reinv===false?'paid out':'reinvested')+'</span>':''}${t.platform?' <span class="nm">'+esc(t.platform)+'</span>':''}</td><td>${fl||sp?(sp?'×'+t.ratio:''):qf(t.qty)}</td><td>${fl||sp?'':nat(t.price,cu,cu==='MYR'?3:2)}</td><td>${sp?'':nat(fl?t.amount:t.qty*t.price,cu)}</td><td><button class="iconb" data-act="edit" data-id="${esc(t.id)}" aria-label="Edit">✎</button></td></tr>`};
   const h=S.hist[a.id],pts=h&&!fnd?Object.keys(h).sort().map(d=>({d,v:h[d]})):[];
-  const kp=bal||fnd?`${bal?kpi('Balance',money(r.valueMYR),money(r.valueMYR,other(S.settings.cur))):''}${kpi('Deposited',nat(r.dep,cu),'withdrawn '+nat(r.wd,cu))}${a.cash?'':kpi('Net invested',money(r.costMYR),money(r.costMYR,other(S.settings.cur)))}${bal&&!a.cash?kpi('Profit / loss',sgn(r.unrealMYR),(r.costMYR>0?pct(r.pct)+' · ':'')+sgnO(r.unrealMYR),cc(r.unrealMYR)):''}`:
+  const kp=bal||fnd?`${bal?kpi('Balance',money(r.valueMYR),money(r.valueMYR,other(S.settings.cur))):''}${kpi('Deposited',nat(r.dep,cu),'withdrawn '+nat(r.wd,cu))}${a.cash?'':kpi('Net invested',money(r.costMYR),money(r.costMYR,other(S.settings.cur)))}${bal&&!a.cash?kpi('Profit / loss',sgn(r.unrealMYR+r.divPLMYR),(r.costMYR>0?pct((r.unrealMYR+r.divPLMYR)/r.costMYR)+' · ':'')+sgnO(r.unrealMYR+r.divPLMYR),cc(r.unrealMYR+r.divPLMYR)):''}${bal&&r.divMYR>0?kpi('Dividends',money(r.divMYR),'all time'):''}`:
   `${kpi('Holding',qf(r.qty),CLS[a.class].short)}${kpi('Value',money(r.valueMYR),money(r.valueMYR,other(S.settings.cur)))}${kpi('Average buy price',nat(r.avg,cu,cu==='MYR'?3:2),'cost '+money(r.costMYR))}${kpi('Latest price',nat(r.price,cu,cu==='MYR'?3:2),a.priceAt?'updated '+(ageDays(a)<=0?'today':ageDays(a)+' days ago'):'not dated')}${kpi('Unrealised',sgn(r.unrealMYR),pct(r.pct)+(cu==='MYR'?'':' incl. FX'),cc(r.unrealMYR))}${cu==='MYR'?'':kpi('Price-only P/L',nat(r.unreal,cu),'before currency moves',cc(r.unreal))}${kpi('Realised',sgn(r.realizedMYR),'from sales',cc(r.realizedMYR))}${kpi('Dividends',money(r.divMYR),r.qty>0?nf(r.yoc*100,2)+'% yield on cost (12m)':'')}`;
-  const btns=bal||fnd?`<button class="btn" data-act="add" data-asset="${esc(a.id)}" data-type="deposit">Deposit</button><button class="btn alt" data-act="add" data-asset="${esc(a.id)}" data-type="withdraw">Withdraw</button>${bal?`<button class="btn alt" data-act="price" data-id="${esc(a.id)}">Update balance</button>`:''}`:
+  const btns=bal||fnd?`<button class="btn" data-act="add" data-asset="${esc(a.id)}" data-type="deposit">Deposit</button><button class="btn alt" data-act="add" data-asset="${esc(a.id)}" data-type="withdraw">Withdraw</button>${bal?`<button class="btn alt" data-act="add" data-asset="${esc(a.id)}" data-type="dividend">Dividend</button><button class="btn alt" data-act="price" data-id="${esc(a.id)}">Update balance</button>`:''}`:
   `<button class="btn" data-act="add" data-asset="${esc(a.id)}" data-type="buy">Buy more</button><button class="btn alt" data-act="add" data-asset="${esc(a.id)}" data-type="sell">Sell</button><button class="btn alt" data-act="add" data-asset="${esc(a.id)}" data-type="dividend">Dividend</button><button class="btn alt" data-act="add" data-asset="${esc(a.id)}" data-type="split">Split</button><button class="btn alt" data-act="price" data-id="${esc(a.id)}">Set price</button>`;
   openSheet(assetLabel(a)+(a.name&&!fnd?' · '+a.name:''),`
   <div class="stat-grid">${kp}</div>
@@ -739,13 +757,16 @@ function vCalc(C){
   <div class="f2">${inp('fund','Starting fund ('+S.settings.cur+')')}${inp('rate','Growth rate a year (%)')}</div><div class="f2">${inp('years','Years','10')}${inp('contrib','Added each year (optional)','0')}</div>
   <div id="growth-out" style="margin-top:12px">${growthOut()}</div></section>`}
 document.addEventListener('input',e=>{const t=e.target;if(!t.dataset||!t.dataset.calc||!$('#calc-out'))return;UI.calc[t.dataset.calc]=t.value;$('#calc-out').innerHTML=calcOut();$('#growth-out').innerHTML=growthOut()});
-document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.calc==='ccy'){UI.calc.ccy=t.value;if($('#calc-out')){$('#calc-out').innerHTML=calcOut()}}
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.dper!==undefined){UI.dper=t.value;UI.dlim=40;render();return}if(t.dataset&&t.dataset.calc==='ccy'){UI.calc.ccy=t.value;if($('#calc-out')){$('#calc-out').innerHTML=calcOut()}}
   if(t.dataset&&t.dataset.calcpre!==undefined){const r=compute().rows.find(x=>x.a.id===t.value);if(r){Object.assign(UI.calc,{sell:'',ccy:r.a.currency,price:String(+r.price.toPrecision(8)),qty:String(+r.qty.toPrecision(10)),amount:String(+(r.price*r.qty).toFixed(2)),mode:'qty'});render()}}});
 document.addEventListener('click',e=>{
   if(e.target.id==='ov'){closeSheet();return}
   const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,D=b.dataset;
   switch(a){
     case'cmode':UI.calc.mode=D.m;render();break;
+    case'dcls':UI.dcls=D.k;UI.dlim=40;render();break;
+    case'pmore':UI.dlim=(UI.dlim||40)+40;render();break;
+    case'dcsv':{const L=divList(compute()).filter(x=>(UI.dcls||'all')==='all'||x.cls===UI.dcls);const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';saveFile('dividends.csv',['Date,Asset,Class,Currency,Amount,Amount MYR,What happened,Note'].concat(L.map(x=>[x.t.date,x.a.symbol,CLS[x.cls].label,x.a.currency,x.t.amount,x.myr.toFixed(2),x.how,x.t.note].map(q).join(','))).join('\n'),'Dividends');break}
     case'tab':UI.tab=D.t;draw();window.scrollTo(0,0);break;
     case'cur':S.settings.cur=D.c;putSettings();break;
     case'sort':UI.sort=UI.sort.key===D.k?{key:D.k,dir:-UI.sort.dir}:{key:D.k,dir:D.k==='name'?1:-1};render();break;
