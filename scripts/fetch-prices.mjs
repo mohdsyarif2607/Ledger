@@ -72,7 +72,11 @@ const PROVIDERS = {
     const m = j && j.chart && j.chart.result && j.chart.result[0] && j.chart.result[0].meta;
     if (!m || !(m.regularMarketPrice > 0)) return null;
     if (m.currency && a.currency && m.currency.toUpperCase() !== a.currency.toUpperCase()) throw new Error('currency ' + m.currency + ' is not ' + a.currency);
-    return { p: m.regularMarketPrice, prev: pos(m.chartPreviousClose), date: dateOf(m.regularMarketTime) }; } },
+    const cl = ((j.chart.result[0].indicators || {}).quote || [{}])[0].close || [];
+    const closes = cl.filter(x => x > 0);
+    // second-to-last daily close = the previous trading day (chartPreviousClose is the close before the whole 5-day range)
+    const prev = closes.length >= 2 ? closes[closes.length - 2] : pos(m.chartPreviousClose);
+    return { p: m.regularMarketPrice, prev, date: dateOf(m.regularMarketTime) }; } },
   stooq: { async get(s) {
     const t = (await T('https://stooq.com/q/l/?s=' + encodeURIComponent(s) + '&f=sd2c&h&e=csv', UA)).trim().split(/\r?\n/);
     const v = (t[1] || '').split(',');
@@ -94,8 +98,9 @@ async function coingecko(list) {
 const order = (env.PROVIDER_ORDER || 'finnhub,twelvedata,fmp,alphavantage,yahoo,stooq,sheet').split(',').map(s => s.trim()).filter(Boolean);
 const usable = order.filter(p => PROVIDERS[p] && (!PROVIDERS[p].key || env[PROVIDERS[p].key]));
 console.log('Providers in use:', usable.join(', ') || 'none');
+if (!usable.some(p => PROVIDERS[p].key)) console.log('WARNING: no API key found. Keyless sources (Yahoo, Stooq) are often blocked from GitHub servers. Add FINNHUB_KEY (or another key) under Settings > Secrets and variables > Actions.');
 
-const latest = {}, failed = [];
+const latest = {}, failed = [], errors = {};
 const assets = (W.assets || []).filter(a => a && a.id && a.symbol);
 
 try { Object.assign(latest, await coingecko(assets.filter(a => a.class === 'crypto'))); } catch (e) { console.log('coingecko:', e.message); }
@@ -103,16 +108,17 @@ try { Object.assign(latest, await coingecko(assets.filter(a => a.class === 'cryp
 for (const a of assets) {
   if (latest[a.id]) continue;
   let got = null;
+  const why = [];
   for (const p of usable) {
     const s = symFor(p, a);
     if (!s) continue;
     try {
       const q = await PROVIDERS[p].get(s, a);
       if (q && q.p > 0) { got = { ...q, src: p }; break; }
-    } catch (e) { console.log(`${a.symbol} via ${p}: ${e.message}`); }
+    } catch (e) { console.log(`${a.symbol} via ${p}: ${e.message}`); why.push(p + ': ' + e.message); }
     await sleep(p === 'alphavantage' ? 13000 : 250);
   }
-  if (got) latest[a.id] = got; else failed.push(a.symbol);
+  if (got) latest[a.id] = got; else { failed.push(a.symbol); errors[a.symbol] = why.length ? why : ['no provider has a symbol for this (set a lookup symbol)']; }
   await sleep(150);
 }
 
@@ -129,6 +135,7 @@ try {
 const n = Object.keys(latest).length;
 console.log(`Got ${n} of ${assets.length} prices.` + (failed.length ? ' Missing: ' + failed.join(', ') : ''));
 if (assets.length && !n && !fx.USD) { console.error('Nothing fetched, leaving prices.json unchanged.'); process.exit(1); }
+const stockFail = assets.some(a => a.class !== 'crypto') && !assets.some(a => a.class !== 'crypto' && latest[a.id]);
 
 const days = old.days || {};
 for (const [id, q] of Object.entries(latest)) {
@@ -138,5 +145,6 @@ for (const [id, q] of Object.entries(latest)) {
 if (Object.keys(fx).length) (days[today] = days[today] || { p: {} }).fx = fx;
 const keep = Object.keys(days).sort().slice(-150);
 const outDays = {}; keep.forEach(k => (outDays[k] = days[k]));
-fs.writeFileSync(OUT, JSON.stringify({ updated: new Date().toISOString(), fx, latest, failed, days: outDays }, null, 1) + '\n');
+fs.writeFileSync(OUT, JSON.stringify({ updated: new Date().toISOString(), fx, latest, failed, errors, days: outDays }, null, 1) + '\n');
 console.log('Wrote', OUT);
+if (stockFail) { console.error('No stock or ETF price could be fetched. See the lines above for why.'); process.exitCode = 1; }
