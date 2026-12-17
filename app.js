@@ -13,7 +13,7 @@ gold:{label:'Gold',short:'Gold',tab:'Gold',cur:'MYR',kind:'acct',v:'--c-gold'},
 reit:{label:'REITs',short:'REIT',tab:'REITs',cur:'MYR',kind:'pos',v:'--c-reit'},
 mmf:{label:'Money market',short:'Money mkt',tab:'Money market',cur:'MYR',kind:'acct',v:'--c-mmf'},
 cash:{label:'Cash',short:'Cash',tab:'Cash',cur:'MYR',kind:'acct',v:'--c-cash'}};
-const TABS=[['overview','Overview'],['daily','Daily log'],['holdings','Holdings'],['history','Price history'],...Object.keys(CLS).map(k=>[k,CLS[k].tab]),['dividends','Dividends'],['ledger','Ledger'],['calc','Calculator']];
+const TABS=[['overview','Overview'],['daily','Daily log'],['holdings','Holdings'],['dividends','Dividends'],['history','Price history'],['calc','Calculator'],...Object.keys(CLS).map(k=>[k,CLS[k].tab]),['ledger','Ledger']];
 const DEF=()=>({fx:4.2,fxSet:false,cur:'USD',targets:{us:35,bursa:15,crypto:10,asnb:15,gold:10,reit:5,unittrust:0,robo:0,mmf:5,cash:5},goal:0,ret:6});
 const S={assets:{},tx:{},settings:DEF(),daily:{snaps:{},notes:{}},hist:{},meta:{updatedAt:0}};
 const UI={tab:'overview',loaded:{},fresh:{},sort:{key:'value',dir:-1},timeout:false,mode:'connecting'};
@@ -237,6 +237,7 @@ function draw(){
   $$('#curSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===S.settings.cur));
   $('#fxBtn').textContent='USD/MYR '+nf(S.settings.fx,4)+(S.settings.fxSet?'':' (set rate)');
   $('#tabs').innerHTML=TABS.map(([k,l])=>`<button role="tab" data-act="tab" data-t="${k}" aria-selected="${UI.tab===k}">${l}</button>`).join('');
+  {const tb=$('#tabs'),sel=tb.querySelector('[aria-selected=true]');if(sel&&(sel.offsetLeft<tb.scrollLeft||sel.offsetLeft+sel.offsetWidth>tb.scrollLeft+tb.clientWidth))tb.scrollLeft=Math.max(0,sel.offsetLeft-48)}
   const v=$('#view');
   if(!done){v.innerHTML=`<div class="card empty"><h2>Loading your portfolio…</h2><p>${UI.timeout?'This is taking longer than usual. Your saved data may not be reachable right now. Check your connection and keep this page open; it will fill in when it connects.':'Fetching your saved holdings.'}</p></div>`;return}
   const C=compute();
@@ -306,7 +307,7 @@ function donut(segs,centerTop,centerBot){
   const tot=segs.reduce((s,x)=>s+x.val,0);if(tot<=0)return'';
   const r=58,Cc=2*Math.PI*r;let off=0;
   const arcs=segs.filter(s=>s.val>0).map(s=>{const len=s.val/tot*Cc,gap=segs.filter(x=>x.val>0).length>1?2.5:0;const el=`<circle cx="90" cy="90" r="${r}" fill="none" stroke="var(${s.v})" stroke-width="24" stroke-dasharray="${Math.max(len-gap,.1)} ${Cc-Math.max(len-gap,.1)}" stroke-dashoffset="${-off}" transform="rotate(-90 90 90)" data-tip="${esc(s.label)}\n${esc(s.tip)}"/>`;off+=len;return el}).join('');
-  return`<svg width="180" height="180" viewBox="0 0 180 180" role="img" aria-label="Allocation by asset class">${arcs}<text x="90" y="86" text-anchor="middle" font-size="12" fill="var(--ink2)">${esc(centerTop)}</text><text x="90" y="106" text-anchor="middle" font-size="16" font-weight="600" fill="var(--ink)">${esc(centerBot)}</text></svg>`}
+  return`<svg width="180" height="180" viewBox="0 0 180 180" role="img" aria-label="Allocation chart">${arcs}<text x="90" y="86" text-anchor="middle" font-size="12" fill="var(--ink2)">${esc(centerTop)}</text><text x="90" y="106" text-anchor="middle" font-size="16" font-weight="600" fill="var(--ink)">${esc(centerBot)}</text></svg>`}
 function monthBars(map){
   const keys=[],n=new Date();for(let i=11;i>=0;i--){const d=new Date(n.getFullYear(),n.getMonth()-i,1);keys.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'))}
   const vals=keys.map(k=>toCur(map[k]||0,S.settings.cur)),mx=Math.max(...vals,1e-9);
@@ -341,7 +342,7 @@ function vOverview(C){
   const restV=hs.slice(7).reduce((a,r)=>a+r.valueMYR,0);if(restV>0)hsegs.push({label:'Everything else',val:restV,v:'--ink3',tip:money(restV)+' · '+nf(T.valueMYR?restV/T.valueMYR*100:0,1)+'%'});
   const useH=UI.alloc==='holding',AS=useH?hsegs:segs;
   const drift=Object.keys(CLS).map(k=>{const act=T.valueMYR?C.cls[k].valueMYR/T.valueMYR*100:0,t=+tg[k]||0,need=(t-act)/100*T.valueMYR;return`<div class="tgt"><span><span class="dot" style="background:var(${CLS[k].v})"></span>${CLS[k].short}</span><div class="track"><i style="width:${Math.min(100,act)}%;background:var(${CLS[k].v});opacity:.85"></i><u style="left:${Math.min(100,t)}%" title="Target ${t}%"></u></div><span class="${Math.abs(need)<T.valueMYR*.01?'faint':''}">${nf(act,0)}% / ${t}%<br><small class="faint">${Math.abs(need)<T.valueMYR*.01?'on target':(need>0?'add ':'trim ')+money(Math.abs(need),cur,0)}</small></span></div>`}).join('');
-  const mv=C.rows.filter(r=>!r.a.mode&&r.qty>0&&r.costMYR>0).sort((a,b)=>b.pct-a.pct),best=mv.slice(0,3),worst=mv.slice(-3).reverse().filter(r=>!best.includes(r)&&r.pct<0);
+  const mv=C.rows.filter(r=>!r.a.mode&&r.qty>0&&r.costMYR>=1).sort((a,b)=>b.pct-a.pct),best=mv.slice(0,3),worst=mv.slice(-3).reverse().filter(r=>!best.includes(r)&&r.pct<0);
   const mrow=r=>`<tr class="clk" data-act="asset" data-id="${esc(r.a.id)}"><td><span class="sym">${esc(r.a.symbol)}</span></td><td class="${cc(r.unrealMYR)}">${arr(r.unrealMYR)} ${pct(r.pct)}</td><td class="${cc(r.unrealMYR)}">${sgn(r.unrealMYR,0)}</td></tr>`;
   // goal
   let goal='';const G=+S.settings.goal||0;
@@ -355,6 +356,7 @@ function vOverview(C){
   <div class="grid g2" style="margin-top:14px">
   <section class="card"><h2>Value vs invested</h2><p class="sub">In ${cur}, cash excluded. Invested is the net money you put in. The gap between the lines is your gain.</p>${lineChart('ov',pts)}</section>
   <section class="card"><h2>Allocation</h2><div class="row" style="margin-bottom:8px"><p class="sub" style="margin:0">${useH?'By holding':'By asset class, with your targets'}</p><span class="sp"></span><div class="seg"><button data-act="alloc" data-m="class" aria-pressed="${!useH}">Class</button><button data-act="alloc" data-m="holding" aria-pressed="${useH}">Holding</button></div></div><div class="donutw">${donut(AS,'Total',compact(toCur(T.valueMYR,cur)))}<div class="legend">${AS.map(s=>`<div><span class="dot" style="background:var(${s.v})"></span>${esc(s.label)}<span class="v">${nf(T.valueMYR?s.val/T.valueMYR*100:0,1)}%<br><small class="faint">${money(s.val,cur,0)}</small></span></div>`).join('')}</div></div><div class="sep"></div><div class="row"><b style="font-size:14px">Targets</b><span class="sp"></span><button class="iconb" data-act="settings">Edit</button></div>${Math.abs(ts-100)<.01?drift:`<p class="sub">Your targets add up to ${ts}%. Set them to 100% in Settings to see how far off you are.</p>`}</section>
+  <section class="card"><h2>By category</h2><div class="row" style="margin-bottom:8px"><p class="sub" style="margin:0">What your money is meant to do</p><span class="sp"></span><button class="iconb" data-act="cats">Edit categories</button></div>${(()=>{const cs=catSegs(C);return cs.length?`<div class="donutw">${donut(cs,'Total',compact(toCur(T.valueMYR,cur)))}<div class="legend">${cs.map(x=>`<div><span class="dot" style="background:var(${x.v})"></span>${esc(x.label)}<span class="v">${nf(T.valueMYR?x.val/T.valueMYR*100:0,1)}%<br><small class="faint">${money(x.val,cur,0)}</small></span></div>`).join('')}</div></div>`:'<div class="empty small">Nothing to show yet.</div>'})()}</section>
   <section class="card"><h2>Best and worst</h2><p class="sub">Unrealised return on cost, including currency effects</p>${mv.length?`<div class="tw"><table><tbody>${best.map(mrow).join('')}${worst.length?`<tr><td colspan="3" class="faint" style="font-size:12px;padding-top:12px">Lagging</td></tr>${worst.map(mrow).join('')}`:''}</tbody></table></div>`:'<div class="empty small">Add holdings with prices to see your winners and laggards.</div>'}</section>
   ${goal||`<section class="card"><h2>Goal</h2><p class="sub">Set a target value and Ledger will estimate how long it takes.</p><button class="btn alt" data-act="settings">Set a goal</button></section>`}
   </div>`}
@@ -587,33 +589,72 @@ const isQuoted=a=>a.class!=='crypto'&&!a.mode&&(a.class==='us'||!!a.qsym||(cfg.p
 /* ---------- automatic prices (prices.json written daily by the GitHub Action) ---------- */
 function watchlist(){const C=compute();return{ccys:S.settings.ccys||[],assets:C.rows.filter(r=>!r.a.mode&&r.qty>0).map(r=>{const a=r.a,o={id:a.id,symbol:a.symbol,class:a.class,currency:a.currency};if(a.qsym)o.qsym=a.qsym;if(a.class==='crypto'&&CG[a.symbol.toUpperCase()])o.cg=CG[a.symbol.toUpperCase()];return o})}}
 function lastLE(keys,d){let lo=0,hi=keys.length-1,r=-1;while(lo<=hi){const m=(lo+hi)>>1;if(keys[m]<=d){r=m;lo=m+1}else hi=m-1}return r<0?null:keys[r]}
-function backfillSnaps(j){
-  const snaps=S.daily.snaps,sk=Object.keys(snaps).sort(),last=sk[sk.length-1],today=ymd();if(!last||last>=today)return 0;
-  const gap=Math.round((new Date(today)-new Date(last))/864e5);if(gap<2||gap>400)return 0;
+function backfillSnaps(j,fixDates){
+  const snaps=S.daily.snaps,sk=Object.keys(snaps).sort(),last=sk[sk.length-1],today=ymd();if(!last)return 0;
   const fxDays=Object.keys(j.days||{}).filter(d=>j.days[d].fx).sort(),hk={},tx={};
   Object.values(S.assets).forEach(a=>{if(a.mode!=='funding')hk[a.id]=Object.keys(S.hist[a.id]||{}).sort()});
   Object.values(S.tx).filter(t=>t.type==='buy'||t.type==='sell'||t.type==='split').sort((x,y)=>String(x.date).localeCompare(String(y.date))||(x.ts||0)-(y.ts||0)).forEach(t=>(tx[t.assetId]=tx[t.assetId]||[]).push(t));
   const qtyAt=(id,d)=>{let q=0;for(const t of tx[id]||[]){if(t.date>d)break;if(t.type==='buy')q+=t.qty;else if(t.type==='sell')q=Math.max(0,q-t.qty);else if(t.ratio>0&&q>0)q*=t.ratio}return q};
   const rateAt=(c,d)=>{if(c==='MYR')return 1;const k=lastLE(fxDays,d);const v=k&&j.days[k].fx[c];return v>0?v:rate(c)};
-  const base=snaps[last];let n=0;
-  for(let i=1;i<gap;i++){const d=ymd(new Date(new Date(last+'T12:00:00').getTime()+i*864e5));if(d>=today||snaps[d])continue;
-    const k={};let v=0;
+  const build=d=>{const k={};let v=0;
     Object.values(S.assets).forEach(a=>{if(a.mode==='funding')return;let val=0;
       if(a.mode==='balance')val=(a.price||0)*rateAt(a.currency,d);
-      else{const q=qtyAt(a.id,d);if(q>0){const pk=lastLE(hk[a.id]||[],d);const p=pk?S.hist[a.id][pk]:a.price;val=q*(p||0)*rateAt(a.currency,d)}}
+      else{const q=qtyAt(a.id,d);if(q>0){const pk=lastLE(hk[a.id]||[],d);const p=pk&&(new Date(d)-new Date(pk))<=10*864e5?S.hist[a.id][pk]:a.price;val=q*(p||0)*rateAt(a.currency,d)}}
       if(val>0){k[a.class]=(k[a.class]||0)+val;v+=val}});
-    if(v>0){Object.keys(k).forEach(c=>k[c]=Math.round(k[c]*100)/100);snaps[d]={v:Math.round(v*100)/100,c:base.c,fx:rateAt('USD',d),k,auto:true};n++}}
+    if(!(v>0))return null;Object.keys(k).forEach(c=>k[c]=Math.round(k[c]*100)/100);return{v:Math.round(v*100)/100,k,fx:rateAt('USD',d)}};
+  let n=0;
+  // days whose recorded prices were wrong (carried forward) get their snapshot recomputed
+  (fixDates||[]).forEach(d=>{const o=snaps[d];if(!o||o.manual||d>=today)return;const r=build(d);if(r){snaps[d]={...o,v:r.v,k:r.k,fx:r.fx,auto:true};n++}});
+  const gap=last>=today?0:Math.round((new Date(today)-new Date(last))/864e5);
+  if(gap>=2&&gap<=400){const base=snaps[last];
+    for(let i=1;i<gap;i++){const d=ymd(new Date(new Date(last+'T12:00:00').getTime()+i*864e5));if(d>=today||snaps[d])continue;const r=build(d);if(r){snaps[d]={v:r.v,c:base.c,fx:r.fx,k:r.k,auto:true};n++}}}
   return n}
 async function loadAutoPrices(manual){
   let j;try{const r=await fetch('prices.json?'+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('none');j=await r.json()}catch(e){if(manual)toast('No prices.json found next to the app yet. See the README, “Automatic prices”.',true);return}
   if(!j||!j.updated)return;UI.auto={updated:j.updated,n:Object.keys(j.latest||{}).length,failed:j.failed||[]};
-  const upAt=Date.parse(j.updated)||0;let ch=false,n=0;
+  const upAt=Date.parse(j.updated)||0,fixD=new Set();let ch=false,n=0;
   if(j.fx&&j.fx.USD>0&&upAt>(S.settings.fxAt||0)){const rt={...(S.settings.rates||{})};(S.settings.ccys||[]).forEach(c=>{if(j.fx[c]>0)rt[c]=j.fx[c]});S.settings={...S.settings,fx:j.fx.USD,fxSet:true,fxAt:upAt,rates:rt};ch=true}
-  Object.entries(j.days||{}).forEach(([d,day])=>Object.entries(day.p||{}).forEach(([id,p])=>{if(!S.assets[id]||!(p>0))return;const h=S.hist[id]=S.hist[id]||{};if(h[d]==null){h[d]=p;ch=true}}));
+  Object.entries(j.days||{}).forEach(([d,day])=>Object.entries(day.p||{}).forEach(([id,p])=>{if(!S.assets[id]||!(p>0))return;const h=S.hist[id]=S.hist[id]||{};if(h[d]!==p){h[d]=p;fixD.add(d);ch=true}}));
   Object.entries(j.latest||{}).forEach(([id,q])=>{const a=S.assets[id];if(!a||a.mode||!(q.p>0)||(a.priceAt||0)>=upAt)return;S.assets[id]={...a,price:q.p,prevPrice:q.prev>0?q.prev:(a.price>0&&a.price!==q.p?a.price:a.prevPrice),priceAt:upAt};n++;ch=true});
-  const bf=backfillSnaps(j);if(bf)ch=true;
+  const bf=backfillSnaps(j,[...fixD]);if(bf)ch=true;
   if(ch){persistMeta();scheduleSnap();render()}
   if(manual)toast(ch?`Prices from ${dfmt(j.updated.slice(0,10))} applied${n?`: ${n} updated`:''}${bf?`, ${bf} missed day${bf===1?'':'s'} filled in`:''}`:'Already up to date')}
+
+/* ---------- asset categories (equity growth, fixed income…) ---------- */
+const DEFCATS=['Equity growth','Equity income','Mixed asset growth','Fixed income','Capital protection','Commodities','Crypto'];
+const DEFCATMAP={us:'Equity growth',bursa:'Equity growth',crypto:'Crypto',asnb:'Fixed income',unittrust:'Equity growth',robo:'Mixed asset growth',gold:'Commodities',reit:'Equity income',mmf:'Capital protection',cash:'Other'};
+const catList=()=>S.settings.cats&&S.settings.cats.length?S.settings.cats:DEFCATS;
+const catClassDef=k=>(S.settings.catDefaults||{})[k]||DEFCATMAP[k]||'Other';
+const catOf=a=>{const c=a.cat||catClassDef(a.class);return catList().includes(c)?c:'Other'};
+const catColor=n=>{const i=catList().indexOf(n);return i>=0&&i<7?'--s'+(i+1):'--ink3'};
+function catSegs(C){const T=C.tot,m={};C.rows.forEach(r=>{if(r.a.mode==='funding'||!(r.valueMYR>0))return;const c=catOf(r.a);m[c]=(m[c]||0)+r.valueMYR});
+  return Object.entries(m).map(([n,v])=>({label:n,val:v,v:catColor(n),tip:money(v)+' · '+nf(T.valueMYR?v/T.valueMYR*100:0,1)+'%'})).sort((a,b)=>(a.label==='Other')-(b.label==='Other')||b.val-a.val)}
+function openCats(){
+  const C=compute(),cats=catList(),rows=C.rows.filter(r=>r.a.mode!=='funding'&&(r.valueMYR>0||r.qty>0)).sort((a,b)=>b.valueMYR-a.valueMYR);
+  const dr=UI.catDraft||{};UI.catDraft=null;const sel=(id,cur,withDef)=>`<select id="${id}">${withDef?`<option value="">Same as class (${esc(withDef)})</option>`:''}${[...cats,'Other'].map(c=>`<option${c===(id in dr?dr[id]:cur)?' selected':''}>${esc(c)}</option>`).join('')}</select>`;
+  openSheet('Asset categories',`<p class="sub">Group what you own by what it is meant to do, for the category chart on the Overview. The first 7 categories get their own colour; anything else shows as Other.</p>
+  <div class="sec-h" style="margin:6px 0 8px">Categories</div>
+  ${cats.map((c,i)=>`<div class="row" style="margin-bottom:6px"><span class="dot" style="background:var(${i<7?'--s'+(i+1):'--ink3'})"></span><input id="k-${i}" value="${esc(c)}" maxlength="30" style="flex:1" autocomplete="off"><button class="btn alt" data-krm="${i}" aria-label="Remove ${esc(c)}">Remove</button></div>`).join('')}
+  <div class="row" style="margin-bottom:14px"><input id="k-new" maxlength="30" placeholder="New category, e.g. Sukuk" style="flex:1" autocomplete="off"><button class="btn alt" id="k-add">Add</button></div>
+  <div class="sec-h" style="margin:6px 0 8px">Default for each class</div>
+  <div class="f2">${Object.keys(CLS).map(k=>field('kd-'+k,CLS[k].label,sel('kd-'+k,catClassDef(k)))).join('')}</div>
+  <div class="sec-h" style="margin:10px 0 8px">Each holding and account</div><p class="sub">Leave on “Same as class” unless one is different, for example a dividend stock in Equity income.</p>
+  <div class="tw"><table><tbody>${rows.map(r=>`<tr><td><span class="sym">${esc(r.a.symbol)}</span> <span class="tag">${esc(CLS[r.a.class].short)}</span></td><td>${sel('ka-'+r.a.id,r.a.cat||'',catClassDef(r.a.class))}</td></tr>`).join('')}</tbody></table></div>
+  <div class="err" id="k-err" role="alert"></div><div class="row" style="margin-top:12px"><button class="btn" id="k-save">Save</button><button class="btn alt" data-act="close">Cancel</button></div>`);
+  let work=[...cats];
+  const draft=()=>{const d={};$$('#shB select').forEach(e=>d[e.id]=e.value);UI.catDraft=d};
+  const keep=()=>work.map((c,i)=>{const e=$('#k-'+i);return e?e.value.trim():c});
+  $('#k-add').onclick=()=>{const v=$('#k-new').value.trim();if(!v)return;if([...keep(),'Other'].some(x=>x.toLowerCase()===v.toLowerCase()))return $('#k-err').textContent=v+' is already there.';draft();S.settings={...S.settings,cats:[...keep(),v]};saveCatsOnly();openCats()};
+  $$('[data-krm]').forEach(b=>b.onclick=()=>{draft();const i=+b.dataset.krm,ks=keep();ks.splice(i,1);S.settings={...S.settings,cats:ks};saveCatsOnly();openCats()});
+  function saveCatsOnly(){persist()}
+  $('#k-save').onclick=()=>{const names=keep(),old=catList();
+    if(names.some(n=>!n))return $('#k-err').textContent='A category name can’t be empty.';
+    if(new Set(names.map(n=>n.toLowerCase())).size!==names.length||names.some(n=>n.toLowerCase()==='other'))return $('#k-err').textContent='Names must be different, and “Other” is built in.';
+    const ren={};old.forEach((o,i)=>{if(names[i]&&names[i]!==o)ren[o]=names[i]});
+    const dflt={};Object.keys(CLS).forEach(k=>{let v=$('#kd-'+k).value;dflt[k]=ren[v]||v});
+    rows.forEach(r=>{const v=$('#ka-'+r.a.id).value;S.assets[r.a.id]={...S.assets[r.a.id]};if(v)S.assets[r.a.id].cat=ren[v]||v;else delete S.assets[r.a.id].cat});
+    Object.values(S.assets).forEach(a=>{if(a.cat&&ren[a.cat])a.cat=ren[a.cat]});
+    S.settings={...S.settings,cats:names,catDefaults:dflt};persist();closeSheet();render();toast('Categories saved')}}
 let refreshing=false;
 async function refreshPrices(){
   if(refreshing)return;
@@ -659,6 +700,9 @@ function openSettings(){
   openSheet('Settings & backup',`
   <div class="row" style="margin-bottom:12px"><button class="btn alt" data-act="conn">Connections: Google Drive and prices</button></div>
   ${field('s-fx','USD→MYR rate today',`<input id="s-fx" inputmode="decimal" value="${s.fx}">`)}<div class="hint">Used to value USD holdings and to show every total in both currencies. One rate is applied to all history, as in your Dashboard. Update it when you refresh prices.</div>
+  <div class="sec-h" style="margin:6px 0 8px">Asset categories</div>
+  <p class="sub">Label each class and holding as Equity growth, Fixed income, Capital protection and so on. Shown as a chart on the Overview.</p>
+  <div class="row" style="margin-bottom:12px"><button class="btn alt" data-act="cats">Edit categories</button></div>
   <div class="sec-h" style="margin:6px 0 8px">Automatic prices</div>
   <p class="sub">A daily GitHub job fetches prices into <code>prices.json</code> so they are there even when you don't open the app. ${UI.auto?`Last update: <b>${esc(dfmt(UI.auto.updated.slice(0,10)))}</b>, ${UI.auto.n} prices${UI.auto.failed.length?`, no price for ${esc(UI.auto.failed.slice(0,6).join(', '))}`:''}.`:'No <code>prices.json</code> found yet.'} Re-download the watchlist whenever you add a new holding.</p>
   <div class="row" style="margin-bottom:12px"><button class="btn alt" id="w-dl">Download watchlist.json</button><button class="btn alt" id="w-chk">Check for new prices</button></div>
@@ -785,6 +829,7 @@ document.addEventListener('click',e=>{
     case'refresh':refreshPrices();break;
     case'conn':openConnections();break;
     case'alloc':UI.alloc=D.m;render();break;
+    case'cats':closeSheet();openCats();break;
     case'quiet':UI.quiet=!UI.quiet;render();break;
     case'note':openNote(D.d);break;
     case'snap':{const CC=compute(),T=CC.tot;if(T.valueMYR>0){S.daily.snaps[ymd()]=snapObj(CC);recordHist(CC);persistMeta('daily');render();toast('Snapshot saved for today')}else toast('Add holdings with prices first',true);break}
