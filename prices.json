@@ -1,43 +1,43 @@
 {
- "updated": "2026-12-18T22:58:13.177Z",
+ "updated": "2026-12-19T22:54:08.380Z",
  "fx": {
-  "USD": 4.182155
+  "USD": 4.185804
  },
  "latest": {
   "crypto-btc": {
-   "p": 45722,
+   "p": 47168,
    "prev": 0,
-   "date": "2026-12-18",
+   "date": "2026-12-19",
    "src": "coingecko"
   },
   "crypto-eth": {
-   "p": 1520.42,
+   "p": 1560.82,
    "prev": 0,
-   "date": "2026-12-18",
+   "date": "2026-12-19",
    "src": "coingecko"
   },
   "crypto-bat": {
-   "p": 0.064288,
+   "p": 0.067644,
    "prev": 0,
-   "date": "2026-12-18",
+   "date": "2026-12-19",
    "src": "coingecko"
   },
   "crypto-algo": {
-   "p": 0.105128,
+   "p": 0.104009,
    "prev": 0,
-   "date": "2026-12-18",
+   "date": "2026-12-19",
    "src": "coingecko"
   },
   "crypto-cro": {
-   "p": 0.03488006,
+   "p": 0.03461819,
    "prev": 0,
-   "date": "2026-12-18",
+   "date": "2026-12-19",
    "src": "coingecko"
   },
   "crypto-vet": {
-   "p": 0.0040164,
+   "p": 0.00452603,
    "prev": 0,
-   "date": "2026-12-18",
+   "date": "2026-12-19",
    "src": "coingecko"
   },
   "us-aapl": {
@@ -81,7 +81,7 @@
   "ISDW": [
    "finnhub: HTTP 401",
    "yahoo: HTTP 404",
-   "stooq: HTTP 404"
+   "stooq: fetch failed"
   ],
   "SAFEMOON": [
    "yahoo: HTTP 404"
@@ -204,6 +204,19 @@
    },
    "fx": {
     "USD": 4.182155
+   }
+  },
+  "2026-12-19": {
+   "p": {
+    "crypto-btc": 47168,
+    "crypto-eth": 1560.82,
+    "crypto-bat": 0.067644,
+    "crypto-algo": 0.104009,
+    "crypto-cro": 0.03461819,
+    "crypto-vet": 0.00452603
+   },
+   "fx": {
+    "USD": 4.185804
    }
   }
  }
