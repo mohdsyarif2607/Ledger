@@ -64,7 +64,7 @@ function delTx(id){delete S.tx[id];persist();scheduleSnap();render()}
 function delAsset(id){Object.values(S.tx).filter(t=>t.assetId===id).forEach(t=>delete S.tx[t.id]);delete S.assets[id];persist();scheduleSnap();render()}
 function putSettings(){persistMeta();render()}
 let snapT=null;
-function snapObj(C){const k={};Object.keys(CLS).forEach(c=>{const v=C.cls[c].valueMYR;if(v>0)k[c]=Math.round(v*100)/100});return{v:Math.round(C.tot.valueMYR*100)/100,c:Math.round(C.tot.costMYR*100)/100,fx:S.settings.fx,k}}
+function snapObj(C){const k={};Object.keys(CLS).forEach(c=>{const v=C.cls[c].valueMYR;if(v>0)k[c]=Math.round(v*100)/100});const a={};C.rows.forEach(r=>{if(r.a.mode!=='funding'&&r.valueMYR>0)a[r.a.id]=Math.round(r.valueMYR*100)/100});return{v:Math.round(C.tot.valueMYR*100)/100,c:Math.round(C.tot.costMYR*100)/100,fx:S.settings.fx,k,a}}
 function recordHist(C){let ch=false;const d=ymd();C.rows.forEach(r=>{const a=r.a;if(a.mode==='funding'||!(a.price>0))return;if(!a.mode&&!(r.qty>0))return;const h=S.hist[a.id]=S.hist[a.id]||{},v=Math.round(a.price*1e6)/1e6;if(h[d]!==v){h[d]=v;ch=true}});return ch}
 function scheduleSnap(){clearTimeout(snapT);snapT=setTimeout(()=>{const C=compute();if(C.tot.valueMYR>0){let ch=recordHist(C);const old=S.daily.snaps[ymd()];if(!(old&&old.manual)){const n=snapObj(C);if(!old||JSON.stringify(old)!==JSON.stringify(n)){S.daily.snaps[ymd()]=n;ch=true}}if(ch)persistMeta()}render()},1200)}
 function scheduleSave(){S.meta.updatedAt=Date.now();UI.dirty=true;setSync();clearTimeout(saveT);saveT=setTimeout(doSave,700)}
@@ -386,7 +386,7 @@ function classTable(C){
   const sn=S.daily.snaps,ks=Object.keys(CLS).filter(k=>Object.values(sn).some(s=>s.k&&s.k[k]>0));
   const ds=Object.keys(sn).filter(d=>sn[d].k).sort().reverse(),lim=UI.dlimit||300;
   if(!ds.length)return'<div class="empty small">No per-class history yet. It saves automatically each day you use the app.</div>';
-  return`<div class="tw"><table><thead><tr><th class="l">Date</th>${ks.map(k=>`<th><span class="dot" style="background:var(${CLS[k].v})"></span>${esc(CLS[k].short)}</th>`).join('')}<th>Total</th></tr></thead><tbody>${ds.slice(0,lim).map(d=>{const s=sn[d];return`<tr><td class="l">${dfmt(d)}</td>${ks.map(k=>`<td>${s.k[k]?money(s.k[k]):'<span class="faint">–</span>'}</td>`).join('')}<td><b>${money(s.v)}</b></td></tr>`}).join('')}</tbody></table></div>${ds.length>lim?`<div class="row" style="margin-top:8px"><button class="btn alt" data-act="dmore">Show older (${ds.length-lim} more)</button></div>`:''}`}
+  return`<div class="tw"><table><thead><tr><th class="l">Date</th>${ks.map(k=>`<th><span class="dot" style="background:var(${CLS[k].v})"></span>${esc(CLS[k].short)}</th>`).join('')}<th>Total</th></tr></thead><tbody>${ds.slice(0,lim).map(d=>{const s=sn[d];return`<tr class="clk" data-act="dday" data-d="${d}" tabindex="0" title="See every asset on this day"><td class="l">${dfmt(d)}</td>${ks.map(k=>`<td>${s.k[k]?money(s.k[k]):'<span class="faint">–</span>'}</td>`).join('')}<td><b>${money(s.v)}</b></td></tr>`}).join('')}</tbody></table></div>${ds.length>lim?`<div class="row" style="margin-top:8px"><button class="btn alt" data-act="dmore">Show older (${ds.length-lim} more)</button></div>`:''}`}
 function vDaily(C){
   if(!C.rows.length)return vEmpty();
   const R=dailyRows(C),today=ymd(),quiet=r=>r.src==='carried'&&!r.flow&&!r.div&&!r.note&&!r.acts.length;
@@ -398,7 +398,7 @@ function vDaily(C){
   const pts=R.map(r=>({d:r.d,v:r.val,c:r.inv}));
   const srcTag=r=>r.src==='carried'?'<span class="age" title="No saved value for this day, so it carries the previous value forward plus that day’s money in or out">carried</span>':r.src==='live'?'<span class="age" title="Calculated from your latest prices">live</span>':r.src==='manual'?'<span class="age" title="You set this value yourself">manual</span>':'';
   const body=shown.map(r=>{const acts=r.acts.map(t=>{const a=S.assets[t.assetId];return`<span class="tag ${t.type}">${t.type}</span> ${esc(assetLabel(a))}`}).join(' &nbsp;');
-    return`<tr><td class="l">${dfmt(r.d)}${r.d===today?' <span class="age">today</span>':''}</td><td>${money(r.open)}</td><td class="${r.flow>0?'':r.flow<0?'loss':''}">${r.flow?(r.flow>0?'+':'−')+money(Math.abs(r.flow)).replace('−',''):'<span class="faint">–</span>'}</td><td><b>${money(r.inv)}</b></td><td>${money(r.val)} ${srcTag(r)}</td><td class="${cc(r.day)}">${r.day?arr(r.day)+' '+sgn(r.day):'<span class="faint">–</span>'}</td><td class="${cc(r.total)}">${sgn(r.total)}<span class="s">${pct(r.ret)}</span></td><td>${r.div?money(r.div):'<span class="faint">–</span>'}</td><td class="l" style="white-space:normal;min-width:140px">${acts||'<span class="faint">–</span>'}</td><td class="l note-c" style="white-space:normal;min-width:150px">${esc(r.note)} <button class="iconb" data-act="note" data-d="${r.d}" aria-label="Edit ${r.d}">✎</button></td></tr>`}).join('');
+    return`<tr class="clk" data-act="dday" data-d="${r.d}" tabindex="0" title="See every asset on this day"><td class="l">${dfmt(r.d)}${r.d===today?' <span class="age">today</span>':''} <button class="iconb" data-act="dday" data-d="${r.d}" aria-label="See assets on ${r.d}">▤ Assets</button></td><td>${money(r.open)}</td><td class="${r.flow>0?'':r.flow<0?'loss':''}">${r.flow?(r.flow>0?'+':'−')+money(Math.abs(r.flow)).replace('−',''):'<span class="faint">–</span>'}</td><td><b>${money(r.inv)}</b></td><td>${money(r.val)} ${srcTag(r)}</td><td class="${cc(r.day)}">${r.day?arr(r.day)+' '+sgn(r.day):'<span class="faint">–</span>'}</td><td class="${cc(r.total)}">${sgn(r.total)}<span class="s">${pct(r.ret)}</span></td><td>${r.div?money(r.div):'<span class="faint">–</span>'}</td><td class="l" style="white-space:normal;min-width:140px">${acts||'<span class="faint">–</span>'}</td><td class="l note-c" style="white-space:normal;min-width:150px">${esc(r.note)} <button class="iconb" data-act="note" data-d="${r.d}" aria-label="Edit ${r.d}">✎</button></td></tr>`}).join('');
   return`${hasSample()?`<div class="banner"><b>Example lines.</b> These rows come from made-up sample transactions so you can see how the log works. <button class="btn alt" data-act="unsample">Remove example data</button></div>`:''}
   <section class="card"><div class="row"><div><h2>Daily log</h2><p class="sub" style="margin:0">Each day starts from the day before. Add that day’s deposits, withdrawals or trades and the closing numbers update themselves. Cash is left out because it is not invested money.</p></div><span class="sp"></span><div class="seg"><button data-act="dview" data-m="total" aria-pressed="${!cv}">Total</button><button data-act="dview" data-m="class" aria-pressed="${cv}">By class</button></div><button class="btn" data-act="add">+ Add today’s entry</button></div>
   <div class="kpis" style="margin:14px 0">${kpi('Net invested',money(last.inv),'money in minus money out')}${kpi('Value now',money(last.val),money(last.val,other(S.settings.cur)))}${kpi('Total P/L',sgn(last.total),pct(last.ret)+' on invested',cc(last.total))}${kpi('Invested this month',(moIn<0?'−':'')+money(Math.abs(moIn)).replace('−',''),'sum of this month’s buys and sales')}${kpi('Average per month',(avg<0?'−':'')+money(Math.abs(avg)).replace('−',''),'over the last 3 months')}</div>
@@ -588,6 +588,40 @@ const isQuoted=a=>a.class!=='crypto'&&!a.mode&&(a.class==='us'||!!a.qsym||(cfg.p
 
 /* ---------- automatic prices (prices.json written daily by the GitHub Action) ---------- */
 function watchlist(){const C=compute();return{ccys:S.settings.ccys||[],assets:C.rows.filter(r=>!r.a.mode&&r.qty>0).map(r=>{const a=r.a,o={id:a.id,symbol:a.symbol,class:a.class,currency:a.currency};if(a.qsym)o.qsym=a.qsym;if(a.class==='crypto'&&CG[a.symbol.toUpperCase()])o.cg=CG[a.symbol.toUpperCase()];return o})}}
+/* ---------- what each asset was worth on a given day ---------- */
+function assetsOn(d){
+  const sn=S.daily.snaps[d],fxU=sn&&sn.fx>0?sn.fx:rate('USD'),rt=c=>c==='MYR'?1:c==='USD'?fxU:rate(c);
+  const tx={};Object.values(S.tx).filter(t=>t.type==='buy'||t.type==='sell'||t.type==='split').sort((x,y)=>String(x.date).localeCompare(String(y.date))||(x.ts||0)-(y.ts||0)).forEach(t=>(tx[t.assetId]=tx[t.assetId]||[]).push(t));
+  const qtyAt=id=>{let q=0;for(const t of tx[id]||[]){if(t.date>d)break;if(t.type==='buy')q+=t.qty;else if(t.type==='sell')q=Math.max(0,q-t.qty);else if(t.ratio>0&&q>0)q*=t.ratio}return q};
+  const out=[];
+  Object.values(S.assets).forEach(a=>{if(a.mode==='funding')return;const f=rt(a.currency),h=S.hist[a.id]||{},hk=Object.keys(h).sort(),pk=lastLE(hk,d),saved=sn&&sn.a&&sn.a[a.id]!=null;
+    if(sn&&sn.a&&!saved)return;
+    let qty=0,price=0,note='';
+    if(a.mode==='balance'){if(pk){price=h[pk];note=pk===d?'saved that day':'last saved balance, '+dfmt(pk)}else{price=a.price||0;note='current balance (no earlier one saved)'}qty=price>0?1:0}
+    else{qty=qtyAt(a.id);if(!(qty>0)&&!saved)return;const near=pk&&(new Date(d)-new Date(pk))<=10*864e5;if(near){price=h[pk];note=pk===d?'price saved that day':'price from '+dfmt(pk)}else{price=a.price||0;note='latest price (none saved near this day)'}}
+    let val=qty*price*f,vn=qty*price;
+    if(saved){val=sn.a[a.id];vn=f>0?val/f:0;if(a.mode!=='balance'&&qty>0)price=vn/qty;note='saved that day'}
+    if(!(val>0))return;out.push({a,qty,price,vn,val,note})});
+  if(sn&&sn.k&&!sn.a)Object.keys(CLS).forEach(k=>{const L=out.filter(r=>r.a.class===k);if(!L.length||L.some(r=>r.a.mode!=='balance'))return;
+    const want=sn.k[k]||0,est=L.reduce((x,r)=>x+r.val,0);
+    if(want<1){L.forEach(r=>out.splice(out.indexOf(r),1));return}
+    if(est>0){const m=want/est;L.forEach(r=>{r.val*=m;r.vn*=m;r.note=L.length>1?'share of the saved class total':'saved class total'})}});
+  const byC={};out.forEach(r=>{(byC[r.a.class]=byC[r.a.class]||[]).push(r)});
+  const gaps=[];if(sn&&sn.k)Object.keys(CLS).forEach(k=>{const got=(byC[k]||[]).reduce((s,r)=>s+r.val,0),want=sn.k[k]||0;if(Math.abs(want-got)>=1)gaps.push({k,diff:want-got})});
+  const total=out.reduce((s,r)=>s+r.val,0),snapTotal=sn?sn.v:null;
+  Object.values(byC).forEach(l=>l.sort((x,y)=>y.val-x.val));
+  return{d,byC,gaps,total,snapTotal,has:!!sn,exact:!!(sn&&sn.a)}}
+function openDay(d){
+  const R=dailyRows(compute()).map(r=>r.d),i=R.indexOf(d),X=assetsOn(d),T=X.snapTotal!=null?X.snapTotal:X.total;
+  const ord=Object.keys(CLS).filter(k=>X.byC[k]||X.gaps.some(g=>g.k===k));
+  const blocks=ord.map(k=>{const L=X.byC[k]||[],g=X.gaps.find(x=>x.k===k),sub=L.reduce((s,r)=>s+r.val,0)+(g?g.diff:0);
+    return`<div class="sec-h" style="display:flex;gap:8px;align-items:center"><span class="dot" style="background:var(${CLS[k].v})"></span>${esc(CLS[k].label)}<span class="sp"></span><span>${money(sub)}</span></div>
+    <div class="tw"><table><thead><tr><th class="l">Asset</th><th>Quantity</th><th>Price</th><th>Value</th><th>Share</th></tr></thead><tbody>${L.map(r=>`<tr><td class="l">${esc(assetLabel(r.a))}<span class="s">${esc(r.note)}</span></td><td>${r.a.mode==='balance'?'<span class="faint">–</span>':qf(r.qty)}</td><td>${r.a.mode==='balance'?'<span class="faint">–</span>':nat(r.price,r.a.currency,r.price<1?4:2)}</td><td><b>${money(r.val)}</b>${r.a.currency!==S.settings.cur?`<span class="s">${nat(r.vn,r.a.currency)}</span>`:`<span class="s">${money(r.val,other(S.settings.cur))}</span>`}</td><td>${T>0?nf(r.val/T*100,1)+'%':'–'}</td></tr>`).join('')}${g?`<tr><td class="l">Not itemised<span class="s">saved class total differs from the assets above</span></td><td></td><td></td><td><b>${money(g.diff)}</b></td><td></td></tr>`:''}</tbody></table></div>`}).join('');
+  openSheet(dfmt(d),`<div class="row" style="margin-bottom:8px"><button class="btn alt" data-act="dday" data-d="${R[i-1]||''}"${i>0?'':' disabled'}>← Earlier</button><span class="sp"></span><button class="btn alt" data-act="dday" data-d="${R[i+1]||''}"${i>=0&&i<R.length-1?'':' disabled'}>Later →</button></div>
+  <div class="kpis" style="margin:6px 0 10px">${kpi('Total value',money(T),money(T,other(S.settings.cur)))}${kpi('Assets',String(Object.values(X.byC).reduce((s,l)=>s+l.length,0)),ord.length+' class'+(ord.length===1?'':'es'))}</div>
+  ${X.exact?'':`<p class="sub">This day was saved before per-asset amounts were kept, so each amount is rebuilt from your transactions and saved prices. It is close, and any gap to the saved class total is shown as “Not itemised”.</p>`}
+  ${blocks||'<div class="empty small">Nothing was held on this day.</div>'}`);
+  const sh=$('.sheet');if(sh)sh.scrollTop=0}
 function lastLE(keys,d){let lo=0,hi=keys.length-1,r=-1;while(lo<=hi){const m=(lo+hi)>>1;if(keys[m]<=d){r=m;lo=m+1}else hi=m-1}return r<0?null:keys[r]}
 function backfillSnaps(j,fixDates){
   const snaps=S.daily.snaps,sk=Object.keys(snaps).sort(),last=sk[sk.length-1],today=ymd();if(!last)return 0;
@@ -596,22 +630,22 @@ function backfillSnaps(j,fixDates){
   Object.values(S.tx).filter(t=>t.type==='buy'||t.type==='sell'||t.type==='split').sort((x,y)=>String(x.date).localeCompare(String(y.date))||(x.ts||0)-(y.ts||0)).forEach(t=>(tx[t.assetId]=tx[t.assetId]||[]).push(t));
   const qtyAt=(id,d)=>{let q=0;for(const t of tx[id]||[]){if(t.date>d)break;if(t.type==='buy')q+=t.qty;else if(t.type==='sell')q=Math.max(0,q-t.qty);else if(t.ratio>0&&q>0)q*=t.ratio}return q};
   const rateAt=(c,d)=>{if(c==='MYR')return 1;const k=lastLE(fxDays,d);const v=k&&j.days[k].fx[c];return v>0?v:rate(c)};
-  const build=d=>{const k={};let v=0;
+  const build=d=>{const k={},am={};let v=0;
     Object.values(S.assets).forEach(a=>{if(a.mode==='funding')return;let val=0;
       if(a.mode==='balance')val=(a.price||0)*rateAt(a.currency,d);
       else{const q=qtyAt(a.id,d);if(q>0){const pk=lastLE(hk[a.id]||[],d);const p=pk&&(new Date(d)-new Date(pk))<=10*864e5?S.hist[a.id][pk]:a.price;val=q*(p||0)*rateAt(a.currency,d)}}
-      if(val>0){k[a.class]=(k[a.class]||0)+val;v+=val}});
-    if(!(v>0))return null;Object.keys(k).forEach(c=>k[c]=Math.round(k[c]*100)/100);return{v:Math.round(v*100)/100,k,fx:rateAt('USD',d)}};
+      if(val>0){k[a.class]=(k[a.class]||0)+val;am[a.id]=Math.round(val*100)/100;v+=val}});
+    if(!(v>0))return null;Object.keys(k).forEach(c=>k[c]=Math.round(k[c]*100)/100);return{v:Math.round(v*100)/100,k,a:am,fx:rateAt('USD',d)}};
   let n=0;
   // days whose recorded prices were wrong (carried forward) get their snapshot recomputed
-  (fixDates||[]).forEach(d=>{const o=snaps[d];if(!o||o.manual||d>=today)return;const r=build(d);if(r){snaps[d]={...o,v:r.v,k:r.k,fx:r.fx,auto:true};n++}});
+  (fixDates||[]).forEach(d=>{const o=snaps[d];if(!o||o.manual||d>=today)return;const r=build(d);if(r){snaps[d]={...o,v:r.v,k:r.k,a:r.a,fx:r.fx,auto:true};n++}});
   const gap=last>=today?0:Math.round((new Date(today)-new Date(last))/864e5);
   if(gap>=2&&gap<=400){const base=snaps[last];
-    for(let i=1;i<gap;i++){const d=ymd(new Date(new Date(last+'T12:00:00').getTime()+i*864e5));if(d>=today||snaps[d])continue;const r=build(d);if(r){snaps[d]={v:r.v,c:base.c,fx:r.fx,k:r.k,auto:true};n++}}}
+    for(let i=1;i<gap;i++){const d=ymd(new Date(new Date(last+'T12:00:00').getTime()+i*864e5));if(d>=today||snaps[d])continue;const r=build(d);if(r){snaps[d]={v:r.v,c:base.c,fx:r.fx,k:r.k,a:r.a,auto:true};n++}}}
   return n}
 async function loadAutoPrices(manual){
   let j;try{const r=await fetch('prices.json?'+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('none');j=await r.json()}catch(e){if(manual)toast('No prices.json found next to the app yet. See the README, “Automatic prices”.',true);return}
-  if(!j||!j.updated)return;UI.auto={updated:j.updated,n:Object.keys(j.latest||{}).length,failed:j.failed||[]};
+  if(!j||!j.updated)return;UI.auto={updated:j.updated,n:Object.keys(j.latest||{}).length,failed:j.failed||[],errors:j.errors||{}};
   const upAt=Date.parse(j.updated)||0,fixD=new Set();let ch=false,n=0;
   if(j.fx&&j.fx.USD>0&&upAt>(S.settings.fxAt||0)){const rt={...(S.settings.rates||{})};(S.settings.ccys||[]).forEach(c=>{if(j.fx[c]>0)rt[c]=j.fx[c]});S.settings={...S.settings,fx:j.fx.USD,fxSet:true,fxAt:upAt,rates:rt};ch=true}
   Object.entries(j.days||{}).forEach(([d,day])=>Object.entries(day.p||{}).forEach(([id,p])=>{if(!S.assets[id]||!(p>0))return;const h=S.hist[id]=S.hist[id]||{};if(h[d]!==p){h[d]=p;fixD.add(d);ch=true}}));
@@ -704,7 +738,7 @@ function openSettings(){
   <p class="sub">Label each class and holding as Equity growth, Fixed income, Capital protection and so on. Shown as a chart on the Overview.</p>
   <div class="row" style="margin-bottom:12px"><button class="btn alt" data-act="cats">Edit categories</button></div>
   <div class="sec-h" style="margin:6px 0 8px">Automatic prices</div>
-  <p class="sub">A daily GitHub job fetches prices into <code>prices.json</code> so they are there even when you don't open the app. ${UI.auto?`Last update: <b>${esc(dfmt(UI.auto.updated.slice(0,10)))}</b>, ${UI.auto.n} prices${UI.auto.failed.length?`, no price for ${esc(UI.auto.failed.slice(0,6).join(', '))}`:''}.`:'No <code>prices.json</code> found yet.'} Re-download the watchlist whenever you add a new holding.</p>
+  <p class="sub">A daily GitHub job fetches prices into <code>prices.json</code> so they are there even when you don't open the app. ${UI.auto?`Last update: <b>${esc(dfmt(UI.auto.updated.slice(0,10)))}</b>, ${UI.auto.n} prices${UI.auto.failed.length?`, no price for ${esc(UI.auto.failed.slice(0,6).join(', '))}`:''}.${UI.auto.failed.length&&UI.auto.errors[UI.auto.failed[0]]?` Why for ${esc(UI.auto.failed[0])}: ${esc(UI.auto.errors[UI.auto.failed[0]].join('; '))}.`:''}`:'No <code>prices.json</code> found yet.'} Re-download the watchlist whenever you add a new holding.</p>
   <div class="row" style="margin-bottom:12px"><button class="btn alt" id="w-dl">Download watchlist.json</button><button class="btn alt" id="w-chk">Check for new prices</button></div>
   <div class="sec-h" style="margin:6px 0 8px">Other currencies</div><p class="sub">USD and MYR are always there. Add more (SGD, EUR, GBP…) for cash accounts or holdings, with what one unit is worth in MYR. “Refresh prices” updates these rates too.</p>
   ${(s.ccys||[]).map(c=>`<div class="f2">${field('s-r-'+c,c+' → MYR',`<input id="s-r-${c}" inputmode="decimal" value="${(s.rates||{})[c]||''}">`)}<div class="fld"><label>&nbsp;</label><button class="btn alt" data-rmc="${c}">Remove ${c}</button></div></div>`).join('')}
@@ -807,6 +841,7 @@ document.addEventListener('click',e=>{
   if(e.target.id==='ov'){closeSheet();return}
   const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,D=b.dataset;
   switch(a){
+    case'dday':if(D.d)openDay(D.d);break;
     case'cmode':UI.calc.mode=D.m;render();break;
     case'dcls':UI.dcls=D.k;UI.dlim=40;render();break;
     case'pmore':UI.dlim=(UI.dlim||40)+40;render();break;
@@ -850,6 +885,7 @@ document.addEventListener('pointermove',e=>{
   tip.textContent=txt;tip.hidden=false;const w=tip.offsetWidth,h=tip.offsetHeight;let x=e.clientX+14,y=e.clientY+14;if(x+w>innerWidth-8)x=e.clientX-w-14;if(y+h>innerHeight-8)y=e.clientY-h-14;tip.style.left=Math.max(6,x)+'px';tip.style.top=Math.max(6,y)+'px'});
 document.addEventListener('pointerleave',hideHover);
 
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('tr.clk[data-act="dday"]')){e.preventDefault();openDay(e.target.dataset.d)}});
 /* ---------- start ---------- */
 draw();initStore();
 })();
